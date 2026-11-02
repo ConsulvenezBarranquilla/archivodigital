@@ -461,10 +461,31 @@ if (usoNoPermitido) {
         if (!filasDetalle[indiceDetalle] || !mismoRegistro(filasDetalle[indiceDetalle])) {
           return NextResponse.json({ ok: false, error: "La fila de detalle ya no corresponde a esta actuaciÃ³n. Actualiza la lista e intenta nuevamente." }, { status: 409 });
         }
-        const numeroDetalleActual = String(filasDetalle[indiceDetalle][4] ?? "").trim();
-        if (numeroDetalleActual && numeroDetalleActual !== numeroActuacion) {
-          return NextResponse.json({ ok: false, error: "La fila de detalle ya pertenece a otro nÃºmero de actuaciÃ³n." }, { status: 409 });
-        }
+        const numeroDetalleActual = String(
+  filasDetalle[indiceDetalle][4] ?? ""
+).trim();
+
+const estadoDetalleActual = String(
+  filasDetalle[indiceDetalle][6] ?? ""
+).trim().toUpperCase();
+
+// Si el número anterior pertenece a una actuación activa,
+// no permitir que sea sustituido.
+// Si está DESVINCULADA, permitir la nueva vinculación.
+if (
+  numeroDetalleActual &&
+  claveNumeroConsular(numeroDetalleActual) !==
+    claveNumeroConsular(numeroActuacion) &&
+  estadoDetalleActual !== "DESVINCULADO"
+) {
+  return NextResponse.json(
+    {
+      ok: false,
+      error: "La fila de detalle ya pertenece a otro número de actuación.",
+    },
+    { status: 409 }
+  );
+}
       } else {
         indiceDetalle = -1;
       }
