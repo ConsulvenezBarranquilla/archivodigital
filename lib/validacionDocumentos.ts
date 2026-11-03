@@ -861,12 +861,10 @@ async function validarDocumentoNuevo(
         if (
             tipo === "registro" &&
             (
-                codigoActuacion.includes(
-                    "REGISTRO"
-                ) ||
-                actuacion.includes(
-                    "REGISTRO CONSULAR"
-                )
+                codigoActuacion.includes("REGISTRO") ||
+                codigoActuacion === "VER-I" ||
+                actuacion.includes("REGISTRO CONSULAR") ||
+                actuacion.includes("VERIFICACION DE IDENTIDAD")
             )
         ) {
             categoria =
