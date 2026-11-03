@@ -1151,16 +1151,16 @@ async function validarDocumentoNuevo(
             }
 
             return {
-                "Número Registro":
-                    numero,
-
-                "Nombre Usuario":
+                "Nombre":
                     capitalizarNombre(solicitante),
 
-                "Cédula":
+                "Número de documento":
                     documento,
 
-                "Fecha Emisión":
+                "Número de registro":
+                    numero,
+
+                "Fecha de registro":
                     texto(
                         reporte?.[31]
                     ),
@@ -1590,6 +1590,22 @@ const esVerificacionIdentidad =
         texto(fila[1]).toUpperCase() === "VER-I"
     );
 
+// La validación QR de VER-I muestra los mismos datos
+// que la consulta manual de Registro Consular.
+// [6] titular, [7] documento, [30] número de registro,
+// [31] fecha de registro. [57] corresponde al envío del correo.
+if (esVerificacionIdentidad) {
+    return {
+        encontrado: true,
+        datos: {
+            "Nombre": capitalizarNombre(reporte[6]),
+            "Número de documento": texto(reporte[7]),
+            "Número de registro": texto(reporte[30]),
+            "Fecha de registro": texto(reporte[31]),
+        },
+    };
+}
+
 const datosValidacion: Record<string, string> = {
     "Documento": esConstanciaConsular
         ? "Constancia Consular"
@@ -1606,10 +1622,5 @@ if (esConstanciaConsular) {
     datosValidacion["Número de Constancia"] = texto(reporte[33]);
 }
 
-if (esVerificacionIdentidad) {
-    delete datosValidacion["Número de Registro"];
-    datosValidacion["Actuación"] = "Verificación de Identidad (VER-I)";
-}
-
-    return { encontrado: true, datos: datosValidacion };
+return { encontrado: true, datos: datosValidacion };
 }
