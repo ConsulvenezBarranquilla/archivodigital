@@ -1575,35 +1575,41 @@ export async function validarDocumentoPorToken(
         return { encontrado: false };
     }
 
-    const esConstanciaConsular = texto(reporte[1]).toUpperCase() === "CONSTANCIA_CONSULAR";
-    const gestion = await obtenerGestionConsular();
-    const esVerificacionIdentidad = gestion.slice(1).some((fila) =>
-        texto(fila[11]) === texto(reporte[0]) && texto(fila[1]).toUpperCase() === "VER-I"
-    );
-    const datosValidacion: Record<string, string> = {
-        "Documento": esConstanciaConsular
-            ? "Constancia Consular"
-            : esVerificacionIdentidad
-                ? "Verificacion de Identidad"
-                : "Constancia de Registro Consular",
-            "Número de Registro": texto(reporte[30]),
-            "Titular": capitalizarNombre(reporte[6]),
-            "Fecha de envío": texto(reporte[57]),
-            "Estado": "Firmado y enviado por correo",
-    };
+    const esConstanciaConsular =
+    texto(reporte[1]).toUpperCase() === "CONSTANCIA_CONSULAR";
 
-    if (esConstanciaConsular) {
-        for (const clave of Object.keys(datosValidacion)) {
-            if (clave.includes("Registro")) delete datosValidacion[clave];
-        }
-        datosValidacion["Numero de Constancia"] = texto(reporte[33]);
-    } else if (esVerificacionIdentidad) {
-        delete datosValidacion["NÃºmero de Registro"];
-        for (const clave of Object.keys(datosValidacion)) {
-            if (clave.includes("Registro")) delete datosValidacion[clave];
-        }
-        datosValidacion["Actuacion"] = "VER-I";
-    }
+const esConstanciaRegistro =
+    texto(reporte[1]).toUpperCase() === "CONSTANCIA_REGISTRO";
+
+const gestion = await obtenerGestionConsular();
+
+const esVerificacionIdentidad =
+    esConstanciaRegistro &&
+    gestion.slice(1).some((fila) =>
+        texto(fila[11]) === texto(reporte[0]) &&
+        texto(fila[1]).toUpperCase() === "VER-I"
+    );
+
+const datosValidacion: Record<string, string> = {
+    "Documento": esConstanciaConsular
+        ? "Constancia Consular"
+        : "Constancia de Registro Consular",
+
+    "Número de Registro": texto(reporte[30]),
+    "Titular": capitalizarNombre(reporte[6]),
+    "Fecha de envío": texto(reporte[57]),
+    "Estado": "Firmado y enviado por correo",
+};
+
+if (esConstanciaConsular) {
+    delete datosValidacion["Número de Registro"];
+    datosValidacion["Número de Constancia"] = texto(reporte[33]);
+}
+
+if (esVerificacionIdentidad) {
+    delete datosValidacion["Número de Registro"];
+    datosValidacion["Actuación"] = "Verificación de Identidad (VER-I)";
+}
 
     return { encontrado: true, datos: datosValidacion };
 }

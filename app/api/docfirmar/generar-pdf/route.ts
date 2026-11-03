@@ -1361,6 +1361,29 @@ const selloY =
       const qrImage = await pdf.embedPng(new Uint8Array(qrPng));
       const fuenteFirma = await pdf.embedFont("Helvetica");
 
+      // VER-I: QR predeterminado en la primera página (Registro Consular).
+// Se utiliza el mismo QR y token que se colocará en la Ficha SAIME.
+if (esVerificacionIdentidad && esFirmaFinal) {
+  const primeraPagina = paginas[0];
+  const { width: anchoPrimeraPagina } = primeraPagina.getSize();
+
+  primeraPagina.drawImage(qrImage, {
+    x: anchoPrimeraPagina - 88,
+    y: 78,
+    width: 64,
+    height: 64,
+  });
+
+  primeraPagina.drawText("Escanee para validar", {
+    x: anchoPrimeraPagina - 103,
+    y: 69,
+    size: 5.5,
+    font: fuenteCursiva,
+    color: rgb(0.18, 0.18, 0.18),
+  });
+}
+
+
       const insertarEnUbicacion = async (
         tipo: "firma" | "sello" | "qr",
         imagen: Buffer | Awaited<ReturnType<typeof pdf.embedPng>>,
