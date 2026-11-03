@@ -220,6 +220,52 @@ export async function cambiarEstadoTurno(id: string, accion: "llamar" | "iniciar
   return turno;
 }
 
+
+const LUA_CERRAR_ANALISTAS = `
+local ids = redis.call('ZRANGE', KEYS[1], 0, -1)
+local cerrados = {}
+for _, id in ipairs(ids) do
+  local clave = ARGV[2] .. id
+  local valor = redis.call('GET', clave)
+  if valor then
+    local turno = cjson.decode(valor)
+    if turno.cola == 'analistas' and (turno.estado == 'pendiente' or turno.estado == 'llamado' or turno.estado == 'en_atencion') then
+      turno.evento = 'reinicio_diario'
+      turno.fechaActualizacion = ARGV[1]
+      turno.eventId = turno.id .. ':' .. ARGV[1] .. ':reinicio_diario'
+      redis.call('SET', clave, cjson.encode(turno))
+      redis.call('ZREM', KEYS[1], id)
+      redis.call('RPUSH', KEYS[2], 'OUTBOX:' .. cjson.encode(turno))
+      table.insert(cerrados, id)
+    end
+  end
+end
+return cjson.encode(cerrados)
+`;
+
+/**
+ * Cierra al final de la jornada los turnos pendientes de la cola de analistas.
+ * Conserva el estado operativo y el registro del turno; solo lo retira de la
+ * cola activa y registra el evento reinicio_diario para su historial en Sheets.
+ */
+export async function cerrarTurnosAnalistaNoAtendidos() {
+  const ahora = new Date().toISOString();
+  const resultado = await redis.eval(
+    LUA_CERRAR_ANALISTAS,
+    [KEY_ACTIVOS, KEY_OUTBOX],
+    [ahora, `${PREFIX}:turno:`],
+  );
+  const ids = typeof resultado === "string" ? JSON.parse(resultado) as string[] : [];
+
+  if (ids.length) {
+    await publicarEventoTurnero({ tipo: "actualizacion", accion: "reinicio_diario", cola: "analistas", total: ids.length });
+    await vaciarOutbox();
+  }
+
+  const pendientesSheets = Number(await redis.llen(KEY_OUTBOX)) || 0;
+  return { fecha: fechaActualBogota(), totalCerrados: ids.length, ids, pendientesSheets };
+}
+
 export interface LlamadoPublico { id: string; nombre: string; tipo: "analista" | "caja" | "recepcion"; caja: string; actualizadoEl: string; }
 
 export async function obtenerLlamadosPublicos(): Promise<LlamadoPublico[]> {
@@ -228,25 +274,42 @@ export async function obtenerLlamadosPublicos(): Promise<LlamadoPublico[]> {
     try {
       const item = JSON.parse(String(raw).replace(/^CALL:/, "")) as Record<string, unknown>;
       if (!item.id || !item.nombre) return [];
-      const nombreNormalizado = String(item.nombre).normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase();
-      return [{ id: String(item.id), nombre: String(item.nombre), tipo: item.tipo === "analista" || item.tipo === "recepcion" ? item.tipo : "caja", caja: item.tipo === "caja" ? String(item.caja || "") : "", actualizadoEl: String(item.actualizadoEl || ""), personaKey: typeof item.personaKey === "string" ? item.personaKey : "", nombreNormalizado }];
-    } catch { return []; }
+      const nombreNormalizado = String(item.nombre)
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim()
+        .toUpperCase();
+      return [{
+        id: String(item.id),
+        nombre: String(item.nombre),
+        tipo: item.tipo === "analista" || item.tipo === "recepcion" ? item.tipo : "caja",
+        caja: item.tipo === "caja" ? String(item.caja || "") : "",
+        actualizadoEl: String(item.actualizadoEl || ""),
+        personaKey: typeof item.personaKey === "string" ? item.personaKey : "",
+        nombreNormalizado,
+      }];
+    } catch {
+      return [];
+    }
   }) as Array<LlamadoPublico & { personaKey: string; nombreNormalizado: string }>;
-  const analistasPorPersona = new Set(llamados.filter((llamado) => llamado.tipo === "analista" && llamado.personaKey).map((llamado) => llamado.personaKey));
-  const analistasPorNombre = new Set(llamados.filter((llamado) => llamado.tipo === "analista").map((llamado) => llamado.nombreNormalizado));
-  const analistasLegacyPorNombre = new Set(llamados.filter((llamado) => llamado.tipo === "analista" && !llamado.personaKey).map((llamado) => llamado.nombreNormalizado));
-  return llamados.filter((llamado) => llamado.tipo === "analista"
-    || (llamado.personaKey
-      ? !analistasPorPersona.has(llamado.personaKey) && !analistasLegacyPorNombre.has(llamado.nombreNormalizado)
-      : !analistasPorNombre.has(llamado.nombreNormalizado)))
-    .slice(0, 4)
-    .map((llamado) => ({
-      id: llamado.id,
-      nombre: llamado.nombre,
-      tipo: llamado.tipo,
-      caja: llamado.caja,
-      actualizadoEl: llamado.actualizadoEl,
-    }));
+
+  // Redis guarda los llamados más recientes al principio (LPUSH).
+  // Se conserva únicamente el primero de cada persona, que es su llamado más reciente.
+  const personasVistas = new Set<string>();
+  const unicos = llamados.filter((llamado) => {
+    const clavePersona = llamado.personaKey || `nombre:${llamado.nombreNormalizado}`;
+    if (personasVistas.has(clavePersona)) return false;
+    personasVistas.add(clavePersona);
+    return true;
+  });
+
+  return unicos.slice(0, 4).map((llamado) => ({
+    id: llamado.id,
+    nombre: llamado.nombre,
+    tipo: llamado.tipo,
+    caja: llamado.caja,
+    actualizadoEl: llamado.actualizadoEl,
+  }));
 }
 
 const DEVICE_PREFIX = `${PREFIX}:device`;

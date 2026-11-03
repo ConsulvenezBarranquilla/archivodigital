@@ -234,16 +234,13 @@ export async function GET(
         // Hoja
         // ==========================================
 
-        const worksheet =
-            workbook.addWorksheet(
-                categoria
-            );
+        const columnas = [];
 
         // ==========================================
         // Columnas
         // ==========================================
 
-        worksheet.columns = [
+        const columnas: Partial<ExcelJS.Column>[] = [
 
             {
                 header: "ID",
@@ -563,11 +560,41 @@ export async function GET(
         // Agregar documentos
         // ==========================================
 
-        for (
+        const grupos = [
+            {
+                nombre: "En proceso",
+                documentos: documentos.filter((documento) =>
+                    documento.estadoProcesamiento === "EN_PROCESO" ||
+                    documento.estadoProcesamiento === "PENDIENTE_FIRMA"
+                ),
+            },
+            {
+                nombre: "Procesados",
+                documentos: documentos.filter((documento) =>
+                    documento.estadoProcesamiento === "PROCESADO" &&
+                    documento.entregado !== true
+                ),
+            },
+            {
+                nombre: "Entregados",
+                documentos: documentos.filter((documento) =>
+                    documento.entregado === true ||
+                    documento.estadoProcesamiento === "ENTREGADO"
+                ),
+            },
+            {
+                nombre: "Rechazados",
+                documentos: documentos.filter((documento) =>
+                    documento.estadoProcesamiento === "RECHAZADA"
+                ),
+            },
+        ];
 
-            const documento of documentos
+        for (const grupo of grupos) {
+            const worksheet = workbook.addWorksheet(grupo.nombre);
+            worksheet.columns = columnas;
 
-        ) {
+            for (const documento of grupo.documentos) {
 
             worksheet.addRow({
 
@@ -887,7 +914,7 @@ documentoApoderado:
                 row:
                     Math.max(
                         1,
-                        documentos.length + 1
+                        grupo.documentos.length + 1
                     ),
 
                 column:
@@ -927,6 +954,8 @@ documentoApoderado:
             }
 
         );
+
+        }
 
         // ==========================================
         // Generar archivo

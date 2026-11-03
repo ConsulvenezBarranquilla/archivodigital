@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/backup-excel",
       "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/turnero-cierre-diario",
+      "schedule": "59 4 * * *"
     }
   ]
 }
