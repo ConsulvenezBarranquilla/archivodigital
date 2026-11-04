@@ -208,6 +208,7 @@ function resumirVisas(caja: unknown[][], detalle: unknown[][], gestion: unknown[
   }
   const usadosPorActuacion = new Map<string, number>();
   const resumen = new Map<string, { codigo: string; actuacion: string; solicitadas: number; aprobadas: number; negadas: number; pendientes: number }>();
+  const pendientesDetalle = new Map<string, { recibo: string; fecha: string; solicitante: string; documento: string; nacionalidad: string }[]>();
   catalogo.forEach((actuacion, codigo) => resumen.set(codigo, { codigo, actuacion, solicitadas: 0, aprobadas: 0, negadas: 0, pendientes: 0 }));
 
   detalle.slice(1).forEach((fila) => {
@@ -254,10 +255,22 @@ function resumirVisas(caja: unknown[][], detalle: unknown[][], gestion: unknown[
     if (solicitudEnPeriodo) resumenTipo.solicitadas += 1;
     if (aprobada && decisionEnPeriodo) resumenTipo.aprobadas += 1;
     else if (negada && decisionEnPeriodo) resumenTipo.negadas += 1;
-    else if (solicitudEnPeriodo) resumenTipo.pendientes += 1;
+    else if (solicitudEnPeriodo) {
+      resumenTipo.pendientes += 1;
+      const lista = pendientesDetalle.get(codigo) ?? [];
+      lista.push({
+        recibo,
+        fecha: claveFecha(cajaFila[0]) || String(cajaFila[0] ?? ""),
+        solicitante: String(cajaFila[3] ?? "").trim(),
+        documento: [cajaFila[11], cajaFila[12]].map((valor) => String(valor ?? "").trim()).filter(Boolean).join(" / "),
+        nacionalidad: String(reporteVisa?.[20] || cajaFila[13] || "").trim(),
+      });
+      pendientesDetalle.set(codigo, lista);
+    }
   });
   return {
     porTipo: Array.from(resumen.values()).sort((a, b) => a.actuacion.localeCompare(b.actuacion, "es")),
+    pendientesDetalle: Array.from(pendientesDetalle, ([codigo, registros]) => ({ codigo, registros })),
     solicitadasEnPeriodo: Array.from(resumen.values()).reduce((total, item) => total + item.solicitadas, 0),
     porNacionalidadRestringida: Array.from(porNacionalidad, ([nacionalidad, cantidad]) => ({
       nacionalidad,
@@ -276,8 +289,37 @@ function resumirVisas(caja: unknown[][], detalle: unknown[][], gestion: unknown[
   };
 }
 
-function resumirPasaportes(documentos: ReporteEntregado[], desde: string, hasta: string) {
-  const unicos = Array.from(new Map(documentos.filter((documento) => documento.id).map((documento) => [documento.id, documento])).values());
+// Identifica una vinculación de pasaporte sin confundir números de actuación
+// reutilizados en recibos o códigos distintos. Se declara en ámbito de módulo
+// porque la utilizan tanto resumirPasaportes como la construcción del índice GC.
+const claveVinculacionPasaporte = (
+  recibo: unknown,
+  codigo: unknown,
+  numeroActuacion: unknown
+) => [
+  String(recibo ?? "").trim(),
+  String(codigo ?? "").trim().toUpperCase(),
+  String(numeroActuacion ?? "").trim(),
+].join("|");
+
+function resumirPasaportes(
+  documentos: ReporteEntregado[],
+  fechasPlanillaPorVinculacion: Map<string, string>,
+  desde: string,
+  hasta: string
+) {
+  const unicos = Array.from(new Map(
+    documentos
+      .filter((documento) => documento.id)
+      .map((documento) => [
+        claveVinculacionPasaporte(
+          documento.recibo,
+          documento.tipoDocumento === "PASAPORTE_NNA" ? "P-NNA" : "P",
+          documento.id
+        ),
+        documento,
+      ])
+  ).values());
   const grupos = () => ({ Adultos: 0, NNA: 0 });
   const sumar = (objeto: { Adultos: number; NNA: number }, tipo: string | undefined) => {
     if (tipo === "PASAPORTE_ADULTO") objeto.Adultos += 1;
@@ -287,13 +329,18 @@ function resumirPasaportes(documentos: ReporteEntregado[], desde: string, hasta:
   const recibidos = grupos();
   const entregados = grupos();
   for (const documento of unicos) {
-    if (documento.planillaGC && enPeriodo(documento.fechaRecibo, desde, hasta)) sumar(tramitados, documento.tipoDocumento);
+    const codigoActuacion = documento.tipoDocumento === "PASAPORTE_NNA" ? "P-NNA" : "P";
+    const claveVinculacion = claveVinculacionPasaporte(documento.recibo, codigoActuacion, documento.id);
+    const fechaPlanillaGC = fechasPlanillaPorVinculacion.get(claveVinculacion) ?? "";
+    if (documento.planillaGC && enPeriodo(fechaPlanillaGC, desde, hasta)) {
+      sumar(tramitados, documento.tipoDocumento);
+    }
     if (documento.fechaValija && enPeriodo(documento.fechaValija, desde, hasta)) sumar(recibidos, documento.tipoDocumento);
     if (documento.entregado && documento.fechaEntrega && enPeriodo(documento.fechaEntrega, desde, hasta)) sumar(entregados, documento.tipoDocumento);
   }
   const conTotal = (grupo: { Adultos: number; NNA: number }) => ({ ...grupo, total: grupo.Adultos + grupo.NNA });
   return {
-    tramitados: { ...conTotal(tramitados), fechaUtilizada: "Caja!A (generación del recibo); documentos vinculados con planilla GC, únicos por ID de Gestión Consular." },
+    tramitados: { ...conTotal(tramitados), fechaUtilizada: "GestionConsular!E (fecha de la planilla de Gestión Consular de la última fila VINCULADO activa), identificada por recibo + código + número de actuación. No utiliza GestionConsular!I (fecha/hora de vinculación)." },
     recibidos: { ...conTotal(recibidos), fechaUtilizada: "ReportesEntregados!P (fecha registrada al recibir la valija), únicos por ID." },
     entregados: { ...conTotal(entregados), fechaUtilizada: "ReportesEntregados!K (fecha real de entrega), únicos por ID." },
   };
@@ -343,13 +390,7 @@ function resumirDocumentosViaje(caja: unknown[][], gestion: unknown[][], detalle
   };
 }
 
-function resumirOtrasActuaciones(caja: unknown[][], gestion: unknown[][], desde: string, hasta: string) {
-  const recibos = new Map<string, unknown[]>();
-  for (const fila of caja.slice(1)) {
-    const recibo = String(fila[1] ?? "").trim();
-    if (recibo && normalizar(fila[10]) === "GENERADO") recibos.set(recibo, fila);
-  }
-
+function resumirOtrasActuaciones(gestion: unknown[][], desde: string, hasta: string) {
   const crearConteo = (nombres: string[]) => new Map(nombres.map((nombre) => [nombre, 0]));
   const poderes = crearConteo(["Especial", "General"]);
   const certificados = crearConteo(["Vehículo", "Enseres", "Vehículo y Enseres"]);
@@ -359,13 +400,16 @@ function resumirOtrasActuaciones(caja: unknown[][], gestion: unknown[][], desde:
     "Verificación de Identidad",
     "Constancia Consular",
     "Constancia de Registro Consular",
+    "Fe de Vida",
   ]);
 
+  // Cada fila VINCULADO representa una actuación asociada a su planilla GC.
+  // El período se determina por GestionConsular!E (fecha de la planilla),
+  // nunca por la fecha del recibo en Caja!A.
   for (const fila of gestion.slice(1)) {
     if (normalizar(fila[6]) !== "VINCULADO") continue;
-    const recibo = String(fila[0] ?? "").trim();
-    const cajaFila = recibos.get(recibo);
-    if (!cajaFila || !enPeriodo(cajaFila[0], desde, hasta)) continue;
+    if (!enPeriodo(fila[4], desde, hasta)) continue;
+
     const codigo = String(fila[1] ?? "").trim().toUpperCase();
     const actuacion = normalizar(fila[2]);
 
@@ -375,6 +419,7 @@ function resumirOtrasActuaciones(caja: unknown[][], gestion: unknown[][], desde:
     else if (codigo === "CERT-E") certificados.set("Enseres", (certificados.get("Enseres") ?? 0) + 1);
     else if (codigo === "CERT-VE") certificados.set("Vehículo y Enseres", (certificados.get("Vehículo y Enseres") ?? 0) + 1);
     else if (actuacion.includes("CARTA DE SOLTER")) otras.set("Carta de Soltería", (otras.get("Carta de Soltería") ?? 0) + 1);
+    else if (actuacion.includes("FE DE VIDA")) otras.set("Fe de Vida", (otras.get("Fe de Vida") ?? 0) + 1);
     else if (actuacion.includes("OTRAS ACTUACIONES CONSULARES")) otras.set("Otras Actuaciones Consulares", (otras.get("Otras Actuaciones Consulares") ?? 0) + 1);
     else if (codigo === "VER-I" || actuacion.includes("VERIFICACION DE IDENTIDAD")) otras.set("Verificación de Identidad", (otras.get("Verificación de Identidad") ?? 0) + 1);
     else if (actuacion.includes("CONSTANCIA") && actuacion.includes("REGISTRO CONSULAR")) otras.set("Constancia de Registro Consular", (otras.get("Constancia de Registro Consular") ?? 0) + 1);
@@ -386,7 +431,7 @@ function resumirOtrasActuaciones(caja: unknown[][], gestion: unknown[][], desde:
   return {
     ...grupos,
     total: [...poderes.values(), ...certificados.values(), ...otras.values()].reduce((suma, cantidad) => suma + cantidad, 0),
-    fechaUtilizada: "GestionConsular!A:M: actuaciones vinculadas con un recibo GENERADO en Caja; el período usa Caja!A.",
+    fechaUtilizada: "GestionConsular!E: fecha de la planilla; solo filas con GestionConsular!G = VINCULADO. No utiliza Caja!A.",
   };
 }
 
@@ -519,7 +564,7 @@ export async function GET(request: NextRequest) {
     : null;
   const otrasActuacionesDisponible = cajaFuente.ok && gestionFuente.ok;
   const otrasActuaciones = otrasActuacionesDisponible
-    ? resumirOtrasActuaciones(cajaFuente.datos, gestionFuente.datos, desde, hasta)
+    ? resumirOtrasActuaciones(gestionFuente.datos, desde, hasta)
     : null;
   const registroElectoralDisponible = gestionFuente.ok;
   const registroElectoral = registroElectoralDisponible
@@ -527,6 +572,38 @@ export async function GET(request: NextRequest) {
     : null;
 
   const documentosPasaporte = documentos.filter((documento) => documento.categoria === "PASAPORTES");
+  // La API de vinculación agrega una fila nueva en cada vinculación.
+  // Columnas de GestionConsular:
+  // A = recibo, B = código (P / P-NNA), E = fecha de planilla,
+  // G = estado, L = número de actuación.
+  // La API de desvinculación cambia G a DESVINCULADO en la fila existente;
+  // al revincular, la API agrega una nueva fila VINCULADO.
+  //
+  const fechasPlanillaPorVinculacion = new Map<string, string>();
+  if (gestionFuente.ok) {
+    for (const fila of gestionFuente.datos.slice(1)) {
+      const recibo = String(fila[0] ?? "").trim();
+      const codigoActuacion = String(fila[1] ?? "").trim().toUpperCase();
+      const numeroActuacion = String(fila[11] ?? "").trim();
+      const estadoGC = normalizar(fila[6]);
+      const fechaPlanilla = claveFecha(fila[4]);
+
+      if (
+        !recibo ||
+        !numeroActuacion ||
+        (codigoActuacion !== "P" && codigoActuacion !== "P-NNA") ||
+        estadoGC !== "VINCULADO" ||
+        !fechaPlanilla
+      ) {
+        continue;
+      }
+
+      // Si existen varias filas activas equivalentes, prevalece la última
+      // registrada en la hoja, que es el comportamiento de append de la API.
+      const clave = claveVinculacionPasaporte(recibo, codigoActuacion, numeroActuacion);
+      fechasPlanillaPorVinculacion.set(clave, fechaPlanilla);
+    }
+  }
   const documentosAutorizacion = documentos.filter((documento) => documento.categoria === "AUTORIZACION_VIAJE");
   const pasaportesDisponibles = reportesDataDisponible && !errorReportesData;
   const autorizacionesDisponibles = reportesDataDisponible && !errorReportesData;
@@ -594,8 +671,8 @@ export async function GET(request: NextRequest) {
     pasaportes: {
       disponible: pasaportesDisponibles,
       estado: pasaportesDisponibles ? "disponible" : "error",
-      datos: pasaportesDisponibles ? resumirPasaportes(documentosPasaporte, desde, hasta) : null,
-      fuente: "Actuaciones vinculadas con planilla GC, ReportesEntregados y fecha registrada de valija/entrega.",
+      datos: pasaportesDisponibles ? resumirPasaportes(documentosPasaporte, fechasPlanillaPorVinculacion, desde, hasta) : null,
+      fuente: "Tramitados: GestionConsular!E; recibidos: ReportesEntregados!P; entregados: ReportesEntregados!K.",
     },
     documentosViaje: {
       disponible: documentosViajeDisponible,
