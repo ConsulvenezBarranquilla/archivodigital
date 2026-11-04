@@ -121,9 +121,10 @@ function resumirCasos(casos: CasoConsular[], desde: string, hasta: string) {
   }
 
   const fallecidos = vigentes.filter((caso) => caso.categoria === "Fallecidos");
-  const iniciados = fallecidos.filter((caso) => enPeriodo(caso.creadoEl || caso.fecha, desde, hasta));
+  const fechaCasoFallecido = (caso: CasoConsular) => caso.datos.fechaCaso || caso.fecha || caso.creadoEl;
+  const iniciados = fallecidos.filter((caso) => enPeriodo(fechaCasoFallecido(caso), desde, hasta));
   const historicos = fallecidos.filter((caso) => {
-    const fecha = claveFecha(caso.creadoEl || caso.fecha);
+    const fecha = claveFecha(fechaCasoFallecido(caso));
     return fecha && fecha <= hasta;
   });
   const crearFilaCausa = () => ({ femenino: 0, masculino: 0, sinDato: 0, totalPeriodo: 0, totalAcumulado: 0 });
@@ -162,7 +163,7 @@ function resumirCasos(casos: CasoConsular[], desde: string, hasta: string) {
       acumuladoHistoricoAlCorte: historicos.length,
       tablaCausas,
       generoDisponible: fallecidos.some((caso) => String(caso.datos.genero ?? "").trim()),
-      fechaUtilizada: "CasosConsulares: fecha de apertura (creadoEl; fallback fecha); casos vigentes, excluidos Eliminado.",
+      fechaUtilizada: "CasosConsulares: fecha del caso (datos.fechaCaso; fallback fecha y luego creadoEl para registros antiguos); casos vigentes, excluidos Eliminado.",
     },
   };
 }
@@ -401,6 +402,7 @@ function resumirOtrasActuaciones(gestion: unknown[][], desde: string, hasta: str
     "Constancia Consular",
     "Constancia de Registro Consular",
     "Fe de Vida",
+    "Declaración Jurada",
   ]);
 
   // Cada fila VINCULADO representa una actuación asociada a su planilla GC.
@@ -420,6 +422,7 @@ function resumirOtrasActuaciones(gestion: unknown[][], desde: string, hasta: str
     else if (codigo === "CERT-VE") certificados.set("Vehículo y Enseres", (certificados.get("Vehículo y Enseres") ?? 0) + 1);
     else if (actuacion.includes("CARTA DE SOLTER")) otras.set("Carta de Soltería", (otras.get("Carta de Soltería") ?? 0) + 1);
     else if (actuacion.includes("FE DE VIDA")) otras.set("Fe de Vida", (otras.get("Fe de Vida") ?? 0) + 1);
+    else if (actuacion.includes("DECLARACION JURADA")) otras.set("Declaración Jurada", (otras.get("Declaración Jurada") ?? 0) + 1);
     else if (actuacion.includes("OTRAS ACTUACIONES CONSULARES")) otras.set("Otras Actuaciones Consulares", (otras.get("Otras Actuaciones Consulares") ?? 0) + 1);
     else if (codigo === "VER-I" || actuacion.includes("VERIFICACION DE IDENTIDAD")) otras.set("Verificación de Identidad", (otras.get("Verificación de Identidad") ?? 0) + 1);
     else if (actuacion.includes("CONSTANCIA") && actuacion.includes("REGISTRO CONSULAR")) otras.set("Constancia de Registro Consular", (otras.get("Constancia de Registro Consular") ?? 0) + 1);
@@ -477,12 +480,16 @@ function resumirRegistroElectoral(caja: unknown[][], gestion: unknown[][], desde
   };
 }
 
-function resumirAutorizaciones(documentos: ReporteEntregado[]) {
+function resumirAutorizaciones(documentos: ReporteEntregado[], desde: string, hasta: string) {
+  // Una autorización solo se contabiliza cuando consta como entregada y su
+  // fecha real de entrega está dentro del período seleccionado.
   const unicos = Array.from(new Map(documentos.filter((documento) => documento.id).map((documento) => [documento.id, documento])).values());
-  const emitidos = unicos.filter((documento) => ["PROCESADO", "ENTREGADO"].includes(documento.estadoProcesamiento));
+  const entregadosEnPeriodo = unicos.filter((documento) =>
+    documento.entregado === true && Boolean(documento.fechaEntrega) && enPeriodo(documento.fechaEntrega, desde, hasta)
+  );
   const categorias = ["Para viajar con uno de los Padres", "Para viajar con un tercero", "Para viajar solo"];
   const porRelacion = new Map(categorias.map((categoria) => [categoria, 0]));
-  for (const documento of emitidos) {
+  for (const documento of entregadosEnPeriodo) {
     const acompanante = normalizar(documento.acompanante);
     const cantidadSolicitantes = Array.isArray(documento.solicitantesAutorizacion) && documento.solicitantesAutorizacion.length > 0
       ? documento.solicitantesAutorizacion.length
@@ -497,10 +504,10 @@ function resumirAutorizaciones(documentos: ReporteEntregado[]) {
     if (categoria) porRelacion.set(categoria, (porRelacion.get(categoria) ?? 0) + 1);
   }
   return {
-    totalRegistradasComoProcesadasOEntregadas: emitidos.length,
+    totalRegistradasComoProcesadasOEntregadas: entregadosEnPeriodo.length,
     porRelacion: Array.from(porRelacion, ([modalidad, cantidad]) => ({ modalidad, cantidad })),
-    periodoDisponible: false,
-    fechaUtilizada: "Acumulado del estado actual PROCESADO/ENTREGADO en ReportesEntregados. El modelo no guarda fecha de emisión para Autorización de Viaje.",
+    periodoDisponible: true,
+    fechaUtilizada: "ReportesEntregados: documento.entregado = true y fechaEntrega dentro del período seleccionado. Se cuenta una vez por ID de documento.",
   };
 }
 
@@ -695,7 +702,7 @@ export async function GET(request: NextRequest) {
     autorizacionesViaje: {
       disponible: autorizacionesDisponibles,
       estado: autorizacionesDisponibles ? "incompleto" : "error",
-      datos: autorizacionesDisponibles ? resumirAutorizaciones(documentosAutorizacion) : null,
+      datos: autorizacionesDisponibles ? resumirAutorizaciones(documentosAutorizacion, desde, hasta) : null,
       fuente: "ReportesEntregados y actuaciones vinculadas de Gestión Consular.",
     },
     corteCalendario: { anio: anioFin, mes: MESES[mesFin - 1] ?? "" },

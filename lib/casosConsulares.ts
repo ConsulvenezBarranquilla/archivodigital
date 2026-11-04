@@ -140,6 +140,10 @@ export function validarDatosCaso(categoria: CategoriaCaso, entrada: unknown): Re
     }
     normalizados.motivo = campoObligatorio(datos, "motivo", "motivo");
     if (!["Homicidio", "Suicidio", "Natural", "Otros"].includes(String(normalizados.motivo))) throw new ErrorValidacionCaso("Selecciona un motivo válido.");
+    normalizados.fechaCaso = campoObligatorio(datos, "fechaCaso", "fecha del caso");
+    if (!esFechaISOValida(String(normalizados.fechaCaso))) {
+      throw new ErrorValidacionCaso("La fecha del caso no es válida.");
+    }
     normalizados.detalleMotivo = cadena(datos.detalleMotivo);
   } else if (categoria === "Repatriaciones") {
     normalizados.condicion = campoObligatorio(datos, "condicion", "condición");
@@ -342,8 +346,11 @@ export async function crearCasoConsular(
   const ahora = new Date().toISOString();
   const caso: CasoConsular = {
     id: crypto.randomUUID(), correlativo: `CASO-${String(numero).padStart(6, "0")}`,
-    categoria, nombre, tipo, fecha: ahora, creadoPor: usuario, creadoEl: ahora,
-    actualizadoPor: usuario, actualizadoEl: ahora, estado: estadoInicial, datos,
+    categoria, nombre, tipo,
+    fecha: categoria === "Fallecidos" ? `${String(datos.fechaCaso)}T12:00:00.000Z` : ahora,
+    creadoPor: usuario, creadoEl: ahora,
+    actualizadoPor: usuario, actualizadoEl: ahora,
+    estado: categoria === "Fallecidos" ? "Finalizado" : estadoInicial, datos,
     reciboCaja: referenciaCaja?.reciboCaja,
     codigoActuacion: referenciaCaja?.codigoActuacion,
   };
@@ -749,6 +756,7 @@ export async function actualizarCasoConsularPorId(id: string, categoria: Categor
     const actualizado: CasoConsular = {
       ...encontrado.caso,
       nombre: String(datos.nombre),
+      ...(categoria === "Fallecidos" ? { fecha: `${String(datos.fechaCaso)}T12:00:00.000Z`, estado: "Finalizado" as const } : {}),
       datos,
       ...(categoria === "Verificación de Identidad" ? { estado: "Finalizado" as const } : {}),
       actualizadoPor: usuario,
