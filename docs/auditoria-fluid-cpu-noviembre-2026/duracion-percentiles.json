@@ -1,0 +1,451 @@
+﻿{
+  "query": {
+    "metrics": {
+      "duration_p75": {
+        "metric": "vercel.function_invocation.function_duration_ms",
+        "aggregation": "p75"
+      },
+      "duration_p95": {
+        "metric": "vercel.function_invocation.function_duration_ms",
+        "aggregation": "p95"
+      }
+    },
+    "outputs": [
+      "duration_p75",
+      "duration_p95"
+    ],
+    "groupBy": [
+      "route"
+    ],
+    "rowLimit": 1000,
+    "scope": {
+      "ownerId": "team_zFyCxxfnJCjmOCT0dES3dVE5",
+      "projectIds": [
+        "prj_qne15LLvJNnOtyT2ezIEbgm6DehV"
+      ]
+    },
+    "timeRange": {
+      "start": "2026-11-01T00:00:00.000Z",
+      "end": "2026-12-01T00:00:00.000Z"
+    }
+  },
+  "summary": [
+    {
+      "route": "/",
+      "duration_p75": 110,
+      "duration_p95": 455
+    },
+    {
+      "route": "/api/actuaciones",
+      "duration_p75": 749.6666870117188,
+      "duration_p95": 2123
+    },
+    {
+      "route": "/api/actualizar-ciudadano",
+      "duration_p75": 1908,
+      "duration_p95": 2575
+    },
+    {
+      "route": "/api/admin/liberar-caja",
+      "duration_p75": 68,
+      "duration_p95": 114
+    },
+    {
+      "route": "/api/anular-recibo-admin",
+      "duration_p75": 848,
+      "duration_p95": 1769
+    },
+    {
+      "route": "/api/caja/compilar-recibos-caja",
+      "duration_p75": 4255,
+      "duration_p95": 5845
+    },
+    {
+      "route": "/api/caja/editar-ciudadano-caja",
+      "duration_p75": 1909,
+      "duration_p95": 2561
+    },
+    {
+      "route": "/api/casos",
+      "duration_p75": 1788,
+      "duration_p95": 2613
+    },
+    {
+      "route": "/api/casos/[id]",
+      "duration_p75": 1025,
+      "duration_p95": 1160
+    },
+    {
+      "route": "/api/casos/[id]/eventos",
+      "duration_p75": 1410,
+      "duration_p95": 1410
+    },
+    {
+      "route": "/api/catalogos",
+      "duration_p75": 571.3333740234375,
+      "duration_p95": 2041.599853515625
+    },
+    {
+      "route": "/api/cierre-diario",
+      "duration_p75": 660,
+      "duration_p95": 893
+    },
+    {
+      "route": "/api/configuracion",
+      "duration_p75": 208,
+      "duration_p95": 208
+    },
+    {
+      "route": "/api/cron/backup-excel",
+      "duration_p75": 6676,
+      "duration_p95": 7285
+    },
+    {
+      "route": "/api/cron/turnero-cierre-diario",
+      "duration_p75": 453,
+      "duration_p95": 495
+    },
+    {
+      "route": "/api/dashboard-admin",
+      "duration_p75": 3148.08349609375,
+      "duration_p95": 4412
+    },
+    {
+      "route": "/api/dashboard-consultas",
+      "duration_p75": 1611,
+      "duration_p95": 2047
+    },
+    {
+      "route": "/api/dashboard-reportes",
+      "duration_p75": 430,
+      "duration_p95": 1277
+    },
+    {
+      "route": "/api/detalle-ciudadano",
+      "duration_p75": 760.6419677734375,
+      "duration_p95": 1083.575439453125
+    },
+    {
+      "route": "/api/detalle-ciudadano-caja",
+      "duration_p75": 885,
+      "duration_p95": 1694
+    },
+    {
+      "route": "/api/docfirmar",
+      "duration_p75": 592.4375,
+      "duration_p95": 2256
+    },
+    {
+      "route": "/api/docfirmar/generar-pdf",
+      "duration_p75": 5914.5,
+      "duration_p95": 11212
+    },
+    {
+      "route": "/api/eliminar-ciudadano",
+      "duration_p75": 4262,
+      "duration_p95": 6943
+    },
+    {
+      "route": "/api/eliminar-visita",
+      "duration_p75": 685,
+      "duration_p95": 1099
+    },
+    {
+      "route": "/api/entrega",
+      "duration_p75": 1032,
+      "duration_p95": 2024
+    },
+    {
+      "route": "/api/entrega/registrar",
+      "duration_p75": 672,
+      "duration_p95": 1152
+    },
+    {
+      "route": "/api/estadisticas-gc",
+      "duration_p75": 1312,
+      "duration_p95": 2600
+    },
+    {
+      "route": "/api/estadisticas-visitas",
+      "duration_p75": 533.66748046875,
+      "duration_p95": 1312.886962890625
+    },
+    {
+      "route": "/api/expedienteciudadano",
+      "duration_p75": 2082,
+      "duration_p95": 3365
+    },
+    {
+      "route": "/api/expedienteciudadano/foto",
+      "duration_p75": 1572,
+      "duration_p95": 1572
+    },
+    {
+      "route": "/api/filtros-reportes",
+      "duration_p75": 597,
+      "duration_p95": 1581
+    },
+    {
+      "route": "/api/firmas",
+      "duration_p75": 327,
+      "duration_p95": 418
+    },
+    {
+      "route": "/api/generar-recibo",
+      "duration_p75": 3640.25,
+      "duration_p95": 4920
+    },
+    {
+      "route": "/api/historial-ciudadano",
+      "duration_p75": 877,
+      "duration_p95": 877
+    },
+    {
+      "route": "/api/historial-visitas",
+      "duration_p75": 433.4480895996094,
+      "duration_p95": 792.0322875976562
+    },
+    {
+      "route": "/api/libro-diario",
+      "duration_p75": 1534,
+      "duration_p95": 1718
+    },
+    {
+      "route": "/api/libro-diario/detalle/[referencia]",
+      "duration_p75": 1128,
+      "duration_p95": 1128
+    },
+    {
+      "route": "/api/login",
+      "duration_p75": 458.78125,
+      "duration_p95": 1995
+    },
+    {
+      "route": "/api/logout",
+      "duration_p75": 58.5555534362793,
+      "duration_p95": 160
+    },
+    {
+      "route": "/api/pdf-cierre",
+      "duration_p75": 3454,
+      "duration_p95": 3800
+    },
+    {
+      "route": "/api/pdf-recibo",
+      "duration_p75": 626,
+      "duration_p95": 626
+    },
+    {
+      "route": "/api/pdf-recibo-termico",
+      "duration_p75": 412.5,
+      "duration_p95": 610
+    },
+    {
+      "route": "/api/perfil-consular",
+      "duration_p75": 1098,
+      "duration_p95": 2277
+    },
+    {
+      "route": "/api/planillas-slae",
+      "duration_p75": 1358,
+      "duration_p95": 1622
+    },
+    {
+      "route": "/api/registrar-visita",
+      "duration_p75": 1507.5,
+      "duration_p95": 2362
+    },
+    {
+      "route": "/api/registro-consular",
+      "duration_p75": 859.2152709960938,
+      "duration_p95": 1360.8001708984375
+    },
+    {
+      "route": "/api/reimprimir-recibo",
+      "duration_p75": 478,
+      "duration_p95": 478
+    },
+    {
+      "route": "/api/reporte-admin",
+      "duration_p75": 576,
+      "duration_p95": 1405
+    },
+    {
+      "route": "/api/reporte-consultas",
+      "duration_p75": 605,
+      "duration_p95": 1087
+    },
+    {
+      "route": "/api/reporte-diario-visitas",
+      "duration_p75": 550,
+      "duration_p95": 925
+    },
+    {
+      "route": "/api/reporte-visitas",
+      "duration_p75": 466,
+      "duration_p95": 466
+    },
+    {
+      "route": "/api/reportes-entregados",
+      "duration_p75": 465.1458435058594,
+      "duration_p95": 879
+    },
+    {
+      "route": "/api/reportes-entregados/anios",
+      "duration_p75": 459.5,
+      "duration_p95": 774
+    },
+    {
+      "route": "/api/reportes-entregados/catalogos/nacionalidades",
+      "duration_p75": 311,
+      "duration_p95": 906
+    },
+    {
+      "route": "/api/reportes-entregados/excel",
+      "duration_p75": 853,
+      "duration_p95": 1375
+    },
+    {
+      "route": "/api/reportes-entregados/guardar",
+      "duration_p75": 4439.3125,
+      "duration_p95": 6484
+    },
+    {
+      "route": "/api/resumen-actuaciones",
+      "duration_p75": 1295,
+      "duration_p95": 2405
+    },
+    {
+      "route": "/api/resumen-caja",
+      "duration_p75": 417.989990234375,
+      "duration_p95": 1991
+    },
+    {
+      "route": "/api/seleccionar-caja",
+      "duration_p75": 20,
+      "duration_p95": 58.24045944213867
+    },
+    {
+      "route": "/api/sellos",
+      "duration_p75": 343,
+      "duration_p95": 668
+    },
+    {
+      "route": "/api/session",
+      "duration_p75": 102.01844787597656,
+      "duration_p95": 694.5599365234375
+    },
+    {
+      "route": "/api/sgc/actualizar-ciudadano",
+      "duration_p75": 2636,
+      "duration_p95": 3305
+    },
+    {
+      "route": "/api/sgc/anios",
+      "duration_p75": 339.33331298828125,
+      "duration_p95": 1060
+    },
+    {
+      "route": "/api/sgc/desvincular",
+      "duration_p75": 1013,
+      "duration_p95": 1615
+    },
+    {
+      "route": "/api/sgc/detalle-ciudadano",
+      "duration_p75": 907,
+      "duration_p95": 1554
+    },
+    {
+      "route": "/api/sgc/estadisticas",
+      "duration_p75": 874.5878295898438,
+      "duration_p95": 1911
+    },
+    {
+      "route": "/api/sgc/pendientes",
+      "duration_p75": 1150.878173828125,
+      "duration_p95": 2777
+    },
+    {
+      "route": "/api/sgc/sin-planilla",
+      "duration_p75": 929,
+      "duration_p95": 1025
+    },
+    {
+      "route": "/api/sgc/vinculadas",
+      "duration_p75": 749.8060302734375,
+      "duration_p95": 2130
+    },
+    {
+      "route": "/api/sgc/vincular",
+      "duration_p75": 1174.0625,
+      "duration_p95": 2067
+    },
+    {
+      "route": "/api/tramites-ciudadano",
+      "duration_p75": 928.6944580078125,
+      "duration_p95": 1254.4375
+    },
+    {
+      "route": "/api/turnero/dispositivos",
+      "duration_p75": 36,
+      "duration_p95": 122
+    },
+    {
+      "route": "/api/turnos",
+      "duration_p75": 65.42865753173828,
+      "duration_p95": 717.6951904296875
+    },
+    {
+      "route": "/api/turnos/eventos",
+      "duration_p75": 240039,
+      "duration_p95": 240256.71875
+    },
+    {
+      "route": "/api/turnos/publico/eventos",
+      "duration_p75": 240063,
+      "duration_p95": 240316.984375
+    },
+    {
+      "route": "/api/usuarios-admin",
+      "duration_p75": 304,
+      "duration_p95": 521
+    },
+    {
+      "route": "/api/validar-documento",
+      "duration_p75": 1598.1749267578125,
+      "duration_p95": 3039
+    },
+    {
+      "route": "/atencion",
+      "duration_p75": 32.75510025024414,
+      "duration_p95": 202
+    },
+    {
+      "route": "/casos",
+      "duration_p75": 24.80769157409668,
+      "duration_p95": 254
+    }
+  ],
+  "data": [],
+  "queryId": "observability-api-ca24a5db-8e8d-4cc8-b5a1-a71e6d244b89",
+  "meta": {
+    "outputs": {
+      "duration_p75": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.function_duration_ms",
+        "aggregation": "p75",
+        "unit": "milliseconds"
+      },
+      "duration_p95": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.function_duration_ms",
+        "aggregation": "p95",
+        "unit": "milliseconds"
+      }
+    },
+    "effectiveTimeRange": {
+      "start": "2026-11-01T00:00:00.000Z",
+      "end": "2026-12-01T00:00:00.000Z"
+    }
+  }
+}

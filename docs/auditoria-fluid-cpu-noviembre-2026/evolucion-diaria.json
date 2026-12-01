@@ -1,0 +1,208 @@
+﻿{
+  "query": {
+    "metrics": {
+      "cpu": {
+        "metric": "vercel.function_invocation.function_cpu_time_ms",
+        "aggregation": "sum"
+      },
+      "invocations": {
+        "metric": "vercel.function_invocation.count",
+        "aggregation": "count"
+      }
+    },
+    "outputs": [
+      "cpu",
+      "invocations"
+    ],
+    "bucketSeconds": 86400,
+    "scope": {
+      "ownerId": "team_zFyCxxfnJCjmOCT0dES3dVE5",
+      "projectIds": [
+        "prj_qne15LLvJNnOtyT2ezIEbgm6DehV"
+      ]
+    },
+    "timeRange": {
+      "start": "2026-11-01T00:00:00.000Z",
+      "end": "2026-12-01T00:00:00.000Z"
+    }
+  },
+  "summary": [
+    {
+      "cpu": 10004517.875976043,
+      "invocations": 54515
+    }
+  ],
+  "data": [
+    {
+      "timestamp": "2026-11-01T00:00:00.000Z",
+      "cpu": 6280,
+      "invocations": 10
+    },
+    {
+      "timestamp": "2026-11-02T00:00:00.000Z",
+      "cpu": 363647.28571428574,
+      "invocations": 871
+    },
+    {
+      "timestamp": "2026-11-03T00:00:00.000Z",
+      "cpu": 545623.0669722435,
+      "invocations": 4328
+    },
+    {
+      "timestamp": "2026-11-04T00:00:00.000Z",
+      "cpu": 616247.0525030524,
+      "invocations": 3398
+    },
+    {
+      "timestamp": "2026-11-05T00:00:00.000Z",
+      "cpu": 448169.00793650793,
+      "invocations": 2608
+    },
+    {
+      "timestamp": "2026-11-06T00:00:00.000Z",
+      "cpu": 424792.70707070705,
+      "invocations": 2121
+    },
+    {
+      "timestamp": "2026-11-07T00:00:00.000Z",
+      "cpu": 3030,
+      "invocations": 6
+    },
+    {
+      "timestamp": "2026-11-08T00:00:00.000Z",
+      "cpu": 1800,
+      "invocations": 6
+    },
+    {
+      "timestamp": "2026-11-09T00:00:00.000Z",
+      "cpu": 508730.9282106782,
+      "invocations": 2924
+    },
+    {
+      "timestamp": "2026-11-10T00:00:00.000Z",
+      "cpu": 363997.3268398268,
+      "invocations": 2291
+    },
+    {
+      "timestamp": "2026-11-11T00:00:00.000Z",
+      "cpu": 499670.5721500723,
+      "invocations": 2574
+    },
+    {
+      "timestamp": "2026-11-12T00:00:00.000Z",
+      "cpu": 478233.15873015876,
+      "invocations": 2767
+    },
+    {
+      "timestamp": "2026-11-13T00:00:00.000Z",
+      "cpu": 539976.4007936508,
+      "invocations": 3154
+    },
+    {
+      "timestamp": "2026-11-14T00:00:00.000Z",
+      "cpu": 3365,
+      "invocations": 32
+    },
+    {
+      "timestamp": "2026-11-15T00:00:00.000Z",
+      "cpu": 7890,
+      "invocations": 37
+    },
+    {
+      "timestamp": "2026-11-16T00:00:00.000Z",
+      "cpu": 77938.83333333333,
+      "invocations": 323
+    },
+    {
+      "timestamp": "2026-11-17T00:00:00.000Z",
+      "cpu": 586428.6572871573,
+      "invocations": 3377
+    },
+    {
+      "timestamp": "2026-11-18T00:00:00.000Z",
+      "cpu": 442635.61111111107,
+      "invocations": 1973
+    },
+    {
+      "timestamp": "2026-11-19T00:00:00.000Z",
+      "cpu": 509340.2301587301,
+      "invocations": 2458
+    },
+    {
+      "timestamp": "2026-11-20T00:00:00.000Z",
+      "cpu": 506584.0079365078,
+      "invocations": 2504
+    },
+    {
+      "timestamp": "2026-11-21T00:00:00.000Z",
+      "cpu": 8620,
+      "invocations": 16
+    },
+    {
+      "timestamp": "2026-11-22T00:00:00.000Z",
+      "cpu": 1820,
+      "invocations": 2
+    },
+    {
+      "timestamp": "2026-11-23T00:00:00.000Z",
+      "cpu": 562524.892857143,
+      "invocations": 2633
+    },
+    {
+      "timestamp": "2026-11-24T00:00:00.000Z",
+      "cpu": 548939.6034798534,
+      "invocations": 2980
+    },
+    {
+      "timestamp": "2026-11-25T00:00:00.000Z",
+      "cpu": 497481.3986291485,
+      "invocations": 1938
+    },
+    {
+      "timestamp": "2026-11-26T00:00:00.000Z",
+      "cpu": 572573.3994133886,
+      "invocations": 4831
+    },
+    {
+      "timestamp": "2026-11-27T00:00:00.000Z",
+      "cpu": 376772.28787878796,
+      "invocations": 1715
+    },
+    {
+      "timestamp": "2026-11-28T00:00:00.000Z",
+      "cpu": 18180,
+      "invocations": 26
+    },
+    {
+      "timestamp": "2026-11-29T00:00:00.000Z",
+      "cpu": 4500,
+      "invocations": 6
+    },
+    {
+      "timestamp": "2026-11-30T00:00:00.000Z",
+      "cpu": 478726.4469696969,
+      "invocations": 2606
+    }
+  ],
+  "queryId": "observability-api-da6ddfda-4b71-4e82-9473-6dcaf459db8b",
+  "meta": {
+    "outputs": {
+      "cpu": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.function_cpu_time_ms",
+        "aggregation": "sum",
+        "unit": "milliseconds"
+      },
+      "invocations": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.count",
+        "aggregation": "count",
+        "unit": "count"
+      }
+    },
+    "effectiveTimeRange": {
+      "start": "2026-11-01T00:00:00.000Z",
+      "end": "2026-12-01T00:00:00.000Z"
+    }
+  }
+}

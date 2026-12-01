@@ -1,0 +1,181 @@
+﻿Diagnose log at 2026-12-01T21:57:43Z
+
+AppPath: C:\Program Files\Git\ucrt64\bin\git-credential-manager.exe
+InstallDir: C:\Program Files\Git\ucrt64\bin\
+Version: 2.9.1+6760f0ef069c994aa2bb1d703fb374986ee82a3e
+
+------------
+Diagnostic: Environment
+Skipped: False
+Success: True
+Exception: None
+Log:
+OSType: Windows
+OSVersion: 10.0 (build 26200)
+Reading environment variables... OK
+ Variables:
+OneDriveConsumer=C:\Users\menos\OneDrive
+ProgramFiles(x86)=C:\Program Files (x86)
+MSYSTEM=UCRT64
+ProgramW6432=C:\Program Files
+ChocolateyInstall=C:\ProgramData\chocolatey
+PROCESSOR_IDENTIFIER=Intel64 Family 6 Model 204 Stepping 2, GenuineIntel
+OnlineServices=Online Services
+PROCESSOR_ARCHITECTURE=AMD64
+Path=C:/Program Files/Git/ucrt64/libexec/git-core;C:\Program Files\Git\ucrt64\bin;C:\Program Files\Git\usr\bin;C:\Users\menos\bin;C:\Python314\Scripts\;C:\Python314\;C:\windows\system32;C:\windows;C:\windows\System32\Wbem;C:\windows\System32\WindowsPowerShell\v1.0\;C:\windows\System32\OpenSSH\;C:\Program Files\Git\cmd;C:\Program Files\nodejs\;C:\ProgramData\chocolatey\bin;C:\Program Files\GitHub CLI\;C:\Users\menos\AppData\Local\Microsoft\WindowsApps;C:\Users\menos\AppData\Local\Programs\Microsoft VS Code\bin;C:\Users\menos\AppData\Roaming\npm;C:\Users\menos\AppData\Local\Programs\Microsoft VS Code\bin\copilot-shim
+PROCESSOR_REVISION=cc02
+EFC_40356_4126798990=1
+ChocolateyLastPathUpdate=134360420640031913
+USERPROFILE=C:\Users\menos
+CommonProgramFiles(x86)=C:\Program Files (x86)\Common Files
+LOGONSERVER=\\JUAN
+TEMP=C:\Users\menos\AppData\Local\Temp
+USERNAME=menos
+SystemRoot=C:\windows
+GIT_EXEC_PATH=C:/Program Files/Git/ucrt64/libexec/git-core
+PLINK_PROTOCOL=ssh
+OneDrive=C:\Users\menos\OneDrive
+USERDOMAIN_ROAMINGPROFILE=JUAN
+EFC_40356_1592913036=1
+CommonProgramFiles=C:\Program Files\Common Files
+ProgramData=C:\ProgramData
+platformcode=M8
+HOMEPATH=\Users\menos
+COMPUTERNAME=JUAN
+ALLUSERSPROFILE=C:\ProgramData
+CommonProgramW6432=C:\Program Files\Common Files
+TMP=C:\Users\menos\AppData\Local\Temp
+TERM=xterm-256color
+SESSIONNAME=Console
+DriverData=C:\Windows\System32\Drivers\DriverData
+HOMEDRIVE=C:
+windir=C:\windows
+GIT_TRACE2_PARENT_SID=ae760bc8-e98e-41ba-8fdc-3607ed700295
+SystemDrive=C:
+NUMBER_OF_PROCESSORS=16
+OS=Windows_NT
+ProgramFiles=C:\Program Files
+ComSpec=C:\windows\system32\cmd.exe
+PATHEXT=.COM;.EXE;.BAT;.CMD;.VBS;.VBE;.JS;.JSE;.WSF;.WSH;.MSC;.PY;.PYW;.CPL
+HOME=C:\Users\menos
+PSModulePath=C:\Users\menos\Documents\WindowsPowerShell\Modules;C:\Program Files\WindowsPowerShell\Modules;C:\windows\system32\WindowsPowerShell\v1.0\Modules
+TMPDIR=C:\Users\menos\AppData\Local\Temp
+APPDATA=C:\Users\menos\AppData\Roaming
+USERDOMAIN=JUAN
+PROCESSOR_LEVEL=6
+LC_CTYPE=C.UTF-8
+LOCALAPPDATA=C:\Users\menos\AppData\Local
+RegionCode=NA
+COLORTERM=truecolor
+PUBLIC=C:\Users\Public
+
+
+------------
+Diagnostic: File system
+Skipped: False
+Success: True
+Exception: None
+Log:
+Temporary directory is 'C:\Users\menos\AppData\Local\Temp\'...
+Checking basic file I/O...
+Writing to temporary file 'C:\Users\menos\AppData\Local\Temp\49f44c14b8f7cb683adc7fec'... OK
+Reading from temporary file 'C:\Users\menos\AppData\Local\Temp\49f44c14b8f7cb683adc7fec'... OK
+Deleting temporary file 'C:\Users\menos\AppData\Local\Temp\49f44c14b8f7cb683adc7fec'... OK
+Testing IFileSystem instance...
+UserHomePath: C:\Users\menos
+UserDataDirectoryPath: C:\Users\menos\.gcm
+GetCurrentDirectory(): C:\Users\menos\Documents\Escritorio Consulado\archivodigital
+
+------------
+Diagnostic: Networking
+Skipped: False
+Success: True
+Exception: None
+Log:
+Checking networking and HTTP stack...
+Creating HTTP client... OK
+IsNetworkAvailable: True
+Sending HEAD request to http://example.com... OK
+Sending HEAD request to https://example.com... OK
+Acquiring free TCP port... OK
+Testing local HTTP loopback connections...
+Creating new HTTP listener for http://localhost:59638/... OK
+Waiting for loopback connection... OK
+Writing response... OK
+Waiting for response data... OK
+Loopback connection data OK
+
+------------
+Diagnostic: Git
+Skipped: False
+Success: True
+Exception: None
+Log:
+Getting Git version... OK
+Git version is '2.56.0.windows.2'
+Locating current repository...Git repository at 'C:/Users/menos/Documents/Escritorio Consulado/archivodigital/.git'
+ OK
+Listing all Git configuration... OK
+Git configuration:
+file:C:/Program Files/Git/etc/gitconfig	diff.astextplain.textconv=astextplain
+file:C:/Program Files/Git/etc/gitconfig	filter.lfs.clean=git-lfs clean -- %f
+file:C:/Program Files/Git/etc/gitconfig	filter.lfs.smudge=git-lfs smudge -- %f
+file:C:/Program Files/Git/etc/gitconfig	filter.lfs.process=git-lfs filter-process
+file:C:/Program Files/Git/etc/gitconfig	filter.lfs.required=true
+file:C:/Program Files/Git/etc/gitconfig	http.sslbackend=schannel
+file:C:/Program Files/Git/etc/gitconfig	core.autocrlf=true
+file:C:/Program Files/Git/etc/gitconfig	core.fscache=true
+file:C:/Program Files/Git/etc/gitconfig	core.symlinks=false
+file:C:/Program Files/Git/etc/gitconfig	pull.rebase=false
+file:C:/Program Files/Git/etc/gitconfig	credential.helper=manager
+file:C:/Program Files/Git/etc/gitconfig	credential.https://dev.azure.com.usehttppath=true
+file:C:/Program Files/Git/etc/gitconfig	init.defaultbranch=master
+file:C:/Users/menos/.gitconfig	core.editor="C:\Users\menos\AppData\Local\Programs\Microsoft VS Code\bin\code" --wait
+file:C:/Users/menos/.gitconfig	user.name=Juan
+file:C:/Users/menos/.gitconfig	user.email=consulvenez.barranquilla@gmail.com
+file:.git/config	core.repositoryformatversion=0
+file:.git/config	core.filemode=false
+file:.git/config	core.bare=false
+file:.git/config	core.logallrefupdates=true
+file:.git/config	core.symlinks=false
+file:.git/config	core.ignorecase=true
+file:.git/config	remote.origin.url=https://github.com/ConsulvenezBarranquilla/archivodigital.git
+file:.git/config	remote.origin.fetch=+refs/heads/*:refs/remotes/origin/*
+file:.git/config	branch.main.remote=origin
+file:.git/config	branch.main.merge=refs/heads/main
+
+
+------------
+Diagnostic: Credential storage
+Skipped: False
+Success: True
+Exception: None
+Log:
+ICredentialStore instance is of type: CredentialStore
+Writing test credential... OK
+Reading test credential... OK
+Deleting test credential... OK
+
+------------
+Diagnostic: Microsoft authentication (AAD/MSA)
+Skipped: False
+Success: True
+Exception: None
+Log:
+Broker is not enabled.
+Gathering MSAL token cache data... OK
+CacheDirectory: C:\Users\menos\AppData\Local\.IdentityService
+CacheFileName: msal.cache
+CacheFilePath: C:\Users\menos\AppData\Local\.IdentityService\msal.cache
+Creating cache helper... OK
+Verifying MSAL token cache persistence... OK
+
+------------
+Diagnostic: GitHub API
+Skipped: False
+Success: True
+Exception: None
+Log:
+Using 'https://github.com/' as API target.
+Querying '/meta' endpoint... OK
+

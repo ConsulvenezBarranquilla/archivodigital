@@ -1,0 +1,573 @@
+﻿{
+  "query": {
+    "metrics": {
+      "cpu": {
+        "metric": "vercel.function_invocation.function_cpu_time_ms",
+        "aggregation": "sum"
+      },
+      "invocations": {
+        "metric": "vercel.function_invocation.count",
+        "aggregation": "count"
+      }
+    },
+    "outputs": [
+      "cpu",
+      "invocations"
+    ],
+    "groupBy": [
+      "route",
+      "requestMethod"
+    ],
+    "rowLimit": 1000,
+    "scope": {
+      "ownerId": "team_zFyCxxfnJCjmOCT0dES3dVE5",
+      "projectIds": [
+        "prj_qne15LLvJNnOtyT2ezIEbgm6DehV"
+      ]
+    },
+    "timeRange": {
+      "start": "2026-11-01T00:00:00.000Z",
+      "end": "2026-12-01T00:00:00.000Z"
+    }
+  },
+  "summary": [
+    {
+      "route": "/",
+      "requestMethod": "POST",
+      "cpu": 730,
+      "invocations": 19
+    },
+    {
+      "route": "/api/actuaciones",
+      "requestMethod": "GET",
+      "cpu": 95986.16666666666,
+      "invocations": 456
+    },
+    {
+      "route": "/api/actualizar-ciudadano",
+      "requestMethod": "POST",
+      "cpu": 34431.66666666667,
+      "invocations": 121
+    },
+    {
+      "route": "/api/admin/liberar-caja",
+      "requestMethod": "POST",
+      "cpu": 2970,
+      "invocations": 94
+    },
+    {
+      "route": "/api/anular-recibo-admin",
+      "requestMethod": "POST",
+      "cpu": 1010,
+      "invocations": 9
+    },
+    {
+      "route": "/api/caja/compilar-recibos-caja",
+      "requestMethod": "POST",
+      "cpu": 158880,
+      "invocations": 59
+    },
+    {
+      "route": "/api/caja/editar-ciudadano-caja",
+      "requestMethod": "POST",
+      "cpu": 9250,
+      "invocations": 46
+    },
+    {
+      "route": "/api/casos",
+      "requestMethod": "GET",
+      "cpu": 9125,
+      "invocations": 31
+    },
+    {
+      "route": "/api/casos",
+      "requestMethod": "POST",
+      "cpu": 5580,
+      "invocations": 14
+    },
+    {
+      "route": "/api/casos/[id]",
+      "requestMethod": "PATCH",
+      "cpu": 230,
+      "invocations": 3
+    },
+    {
+      "route": "/api/casos/[id]",
+      "requestMethod": "PUT",
+      "cpu": 290,
+      "invocations": 1
+    },
+    {
+      "route": "/api/casos/[id]/eventos",
+      "requestMethod": "POST",
+      "cpu": 340,
+      "invocations": 1
+    },
+    {
+      "route": "/api/catalogos",
+      "requestMethod": "GET",
+      "cpu": 138800.83333333334,
+      "invocations": 1238
+    },
+    {
+      "route": "/api/cierre-diario",
+      "requestMethod": "POST",
+      "cpu": 5510,
+      "invocations": 61
+    },
+    {
+      "route": "/api/configuracion",
+      "requestMethod": "GET",
+      "cpu": 60,
+      "invocations": 3
+    },
+    {
+      "route": "/api/cron/backup-excel",
+      "requestMethod": "GET",
+      "cpu": 30260,
+      "invocations": 30
+    },
+    {
+      "route": "/api/cron/turnero-cierre-diario",
+      "requestMethod": "GET",
+      "cpu": 5280,
+      "invocations": 27
+    },
+    {
+      "route": "/api/dashboard-admin",
+      "requestMethod": "GET",
+      "cpu": 167166.16666666666,
+      "invocations": 417
+    },
+    {
+      "route": "/api/dashboard-consultas",
+      "requestMethod": "GET",
+      "cpu": 6640,
+      "invocations": 31
+    },
+    {
+      "route": "/api/dashboard-reportes",
+      "requestMethod": "GET",
+      "cpu": 7250,
+      "invocations": 82
+    },
+    {
+      "route": "/api/detalle-ciudadano",
+      "requestMethod": "GET",
+      "cpu": 212296.32401656316,
+      "invocations": 1274
+    },
+    {
+      "route": "/api/detalle-ciudadano-caja",
+      "requestMethod": "GET",
+      "cpu": 105521,
+      "invocations": 676
+    },
+    {
+      "route": "/api/docfirmar",
+      "requestMethod": "GET",
+      "cpu": 160063.33333333334,
+      "invocations": 630
+    },
+    {
+      "route": "/api/docfirmar/generar-pdf",
+      "requestMethod": "POST",
+      "cpu": 381049.44444444444,
+      "invocations": 316
+    },
+    {
+      "route": "/api/eliminar-ciudadano",
+      "requestMethod": "POST",
+      "cpu": 1330,
+      "invocations": 4
+    },
+    {
+      "route": "/api/eliminar-visita",
+      "requestMethod": "POST",
+      "cpu": 3520,
+      "invocations": 39
+    },
+    {
+      "route": "/api/entrega",
+      "requestMethod": "GET",
+      "cpu": 79293.33333333334,
+      "invocations": 240
+    },
+    {
+      "route": "/api/entrega/registrar",
+      "requestMethod": "POST",
+      "cpu": 21951.666666666668,
+      "invocations": 220
+    },
+    {
+      "route": "/api/estadisticas-gc",
+      "requestMethod": "GET",
+      "cpu": 663.3333333333334,
+      "invocations": 6
+    },
+    {
+      "route": "/api/estadisticas-gc",
+      "requestMethod": "POST",
+      "cpu": 1160,
+      "invocations": 9
+    },
+    {
+      "route": "/api/estadisticas-visitas",
+      "requestMethod": "GET",
+      "cpu": 161845.16666666672,
+      "invocations": 1431
+    },
+    {
+      "route": "/api/expedienteciudadano",
+      "requestMethod": "GET",
+      "cpu": 16290,
+      "invocations": 28
+    },
+    {
+      "route": "/api/expedienteciudadano",
+      "requestMethod": "PUT",
+      "cpu": 3840,
+      "invocations": 6
+    },
+    {
+      "route": "/api/expedienteciudadano/foto",
+      "requestMethod": "GET",
+      "cpu": 120,
+      "invocations": 1
+    },
+    {
+      "route": "/api/filtros-reportes",
+      "requestMethod": "GET",
+      "cpu": 8501.666666666668,
+      "invocations": 82
+    },
+    {
+      "route": "/api/firmas",
+      "requestMethod": "GET",
+      "cpu": 5195,
+      "invocations": 102
+    },
+    {
+      "route": "/api/generar-recibo",
+      "requestMethod": "POST",
+      "cpu": 80021.60353535353,
+      "invocations": 310
+    },
+    {
+      "route": "/api/historial-ciudadano",
+      "requestMethod": "POST",
+      "cpu": 210,
+      "invocations": 3
+    },
+    {
+      "route": "/api/historial-visitas",
+      "requestMethod": "GET",
+      "cpu": 171628.16666666666,
+      "invocations": 2312
+    },
+    {
+      "route": "/api/libro-diario",
+      "requestMethod": "GET",
+      "cpu": 900,
+      "invocations": 5
+    },
+    {
+      "route": "/api/libro-diario/detalle/[referencia]",
+      "requestMethod": "GET",
+      "cpu": 110,
+      "invocations": 1
+    },
+    {
+      "route": "/api/login",
+      "requestMethod": "POST",
+      "cpu": 72760.71428571429,
+      "invocations": 1100
+    },
+    {
+      "route": "/api/logout",
+      "requestMethod": "POST",
+      "cpu": 17660,
+      "invocations": 462
+    },
+    {
+      "route": "/api/pdf-cierre",
+      "requestMethod": "POST",
+      "cpu": 160170,
+      "invocations": 55
+    },
+    {
+      "route": "/api/pdf-recibo",
+      "requestMethod": "POST",
+      "cpu": 1130,
+      "invocations": 3
+    },
+    {
+      "route": "/api/pdf-recibo-termico",
+      "requestMethod": "POST",
+      "cpu": 95596,
+      "invocations": 301
+    },
+    {
+      "route": "/api/perfil-consular",
+      "requestMethod": "GET",
+      "cpu": 9240,
+      "invocations": 19
+    },
+    {
+      "route": "/api/planillas-slae",
+      "requestMethod": "POST",
+      "cpu": 21162.5,
+      "invocations": 47
+    },
+    {
+      "route": "/api/registrar-visita",
+      "requestMethod": "POST",
+      "cpu": 78959.62554112556,
+      "invocations": 1011
+    },
+    {
+      "route": "/api/registro-consular",
+      "requestMethod": "GET",
+      "cpu": 303988.72222222225,
+      "invocations": 1734
+    },
+    {
+      "route": "/api/reimprimir-recibo",
+      "requestMethod": "POST",
+      "cpu": 90,
+      "invocations": 2
+    },
+    {
+      "route": "/api/reporte-admin",
+      "requestMethod": "POST",
+      "cpu": 6675,
+      "invocations": 72
+    },
+    {
+      "route": "/api/reporte-consultas",
+      "requestMethod": "POST",
+      "cpu": 2190,
+      "invocations": 21
+    },
+    {
+      "route": "/api/reporte-diario-visitas",
+      "requestMethod": "POST",
+      "cpu": 700,
+      "invocations": 8
+    },
+    {
+      "route": "/api/reporte-visitas",
+      "requestMethod": "POST",
+      "cpu": 190,
+      "invocations": 1
+    },
+    {
+      "route": "/api/reportes-entregados",
+      "requestMethod": "GET",
+      "cpu": 99150,
+      "invocations": 895
+    },
+    {
+      "route": "/api/reportes-entregados/anios",
+      "requestMethod": "GET",
+      "cpu": 59756.66666666667,
+      "invocations": 600
+    },
+    {
+      "route": "/api/reportes-entregados/catalogos/nacionalidades",
+      "requestMethod": "GET",
+      "cpu": 4055,
+      "invocations": 106
+    },
+    {
+      "route": "/api/reportes-entregados/excel",
+      "requestMethod": "GET",
+      "cpu": 4590,
+      "invocations": 10
+    },
+    {
+      "route": "/api/reportes-entregados/guardar",
+      "requestMethod": "POST",
+      "cpu": 43577.5,
+      "invocations": 297
+    },
+    {
+      "route": "/api/resumen-actuaciones",
+      "requestMethod": "POST",
+      "cpu": 1570,
+      "invocations": 10
+    },
+    {
+      "route": "/api/resumen-caja",
+      "requestMethod": "GET",
+      "cpu": 98883.66666666667,
+      "invocations": 761
+    },
+    {
+      "route": "/api/seleccionar-caja",
+      "requestMethod": "POST",
+      "cpu": 37431.30952380952,
+      "invocations": 2316
+    },
+    {
+      "route": "/api/sellos",
+      "requestMethod": "GET",
+      "cpu": 7045,
+      "invocations": 101
+    },
+    {
+      "route": "/api/session",
+      "requestMethod": "GET",
+      "cpu": 164107.49999999997,
+      "invocations": 3162
+    },
+    {
+      "route": "/api/sgc/actualizar-ciudadano",
+      "requestMethod": "POST",
+      "cpu": 2596.6666666666665,
+      "invocations": 9
+    },
+    {
+      "route": "/api/sgc/anios",
+      "requestMethod": "GET",
+      "cpu": 37813.50000000001,
+      "invocations": 459
+    },
+    {
+      "route": "/api/sgc/desvincular",
+      "requestMethod": "POST",
+      "cpu": 1000,
+      "invocations": 8
+    },
+    {
+      "route": "/api/sgc/detalle-ciudadano",
+      "requestMethod": "GET",
+      "cpu": 7895,
+      "invocations": 49
+    },
+    {
+      "route": "/api/sgc/estadisticas",
+      "requestMethod": "GET",
+      "cpu": 100443.33333333333,
+      "invocations": 806
+    },
+    {
+      "route": "/api/sgc/pendientes",
+      "requestMethod": "GET",
+      "cpu": 382264.99999999994,
+      "invocations": 1220
+    },
+    {
+      "route": "/api/sgc/sin-planilla",
+      "requestMethod": "POST",
+      "cpu": 5750,
+      "invocations": 46
+    },
+    {
+      "route": "/api/sgc/vinculadas",
+      "requestMethod": "GET",
+      "cpu": 155970,
+      "invocations": 806
+    },
+    {
+      "route": "/api/sgc/vincular",
+      "requestMethod": "POST",
+      "cpu": 42374.166666666664,
+      "invocations": 319
+    },
+    {
+      "route": "/api/tramites-ciudadano",
+      "requestMethod": "GET",
+      "cpu": 176712.83333333334,
+      "invocations": 1305
+    },
+    {
+      "route": "/api/turnero/dispositivos",
+      "requestMethod": "GET",
+      "cpu": 50,
+      "invocations": 3
+    },
+    {
+      "route": "/api/turnero/dispositivos",
+      "requestMethod": "POST",
+      "cpu": 120,
+      "invocations": 1
+    },
+    {
+      "route": "/api/turnos",
+      "requestMethod": "GET",
+      "cpu": 317224,
+      "invocations": 14251
+    },
+    {
+      "route": "/api/turnos",
+      "requestMethod": "POST",
+      "cpu": 95333.33333333333,
+      "invocations": 2093
+    },
+    {
+      "route": "/api/turnos/eventos",
+      "requestMethod": "GET",
+      "cpu": 2054990.498429675,
+      "invocations": 4310
+    },
+    {
+      "route": "/api/turnos/publico/eventos",
+      "requestMethod": "POST",
+      "cpu": 3055931.3006438008,
+      "invocations": 2579
+    },
+    {
+      "route": "/api/usuarios-admin",
+      "requestMethod": "GET",
+      "cpu": 3540,
+      "invocations": 119
+    },
+    {
+      "route": "/api/usuarios-admin",
+      "requestMethod": "PUT",
+      "cpu": 970,
+      "invocations": 15
+    },
+    {
+      "route": "/api/validar-documento",
+      "requestMethod": "POST",
+      "cpu": 131609.16666666666,
+      "invocations": 673
+    },
+    {
+      "route": "/atencion",
+      "requestMethod": "GET",
+      "cpu": 25140,
+      "invocations": 979
+    },
+    {
+      "route": "/casos",
+      "requestMethod": "GET",
+      "cpu": 20810,
+      "invocations": 933
+    }
+  ],
+  "data": [],
+  "queryId": "observability-api-18d1bc38-a0d4-4104-83aa-6fa510af8de3",
+  "meta": {
+    "outputs": {
+      "cpu": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.function_cpu_time_ms",
+        "aggregation": "sum",
+        "unit": "milliseconds"
+      },
+      "invocations": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.count",
+        "aggregation": "count",
+        "unit": "count"
+      }
+    },
+    "effectiveTimeRange": {
+      "start": "2026-11-01T00:00:00.000Z",
+      "end": "2026-12-01T00:00:00.000Z"
+    }
+  }
+}

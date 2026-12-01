@@ -1,0 +1,1071 @@
+﻿{
+  "query": {
+    "metrics": {
+      "external_calls": {
+        "metric": "vercel.external_api_request.count",
+        "aggregation": "count"
+      },
+      "external_duration_ms": {
+        "metric": "vercel.external_api_request.request_duration_ms",
+        "aggregation": "sum"
+      }
+    },
+    "outputs": [
+      "external_calls",
+      "external_duration_ms"
+    ],
+    "groupBy": [
+      "originRoute",
+      "requestHostname"
+    ],
+    "rowLimit": 1000,
+    "scope": {
+      "ownerId": "team_zFyCxxfnJCjmOCT0dES3dVE5",
+      "projectIds": [
+        "prj_qne15LLvJNnOtyT2ezIEbgm6DehV"
+      ]
+    },
+    "timeRange": {
+      "start": "2026-11-01T00:00:00.000Z",
+      "end": "2026-12-01T00:00:00.000Z"
+    }
+  },
+  "summary": [
+    {
+      "originRoute": "/api/actuaciones",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 105,
+      "external_duration_ms": 5293
+    },
+    {
+      "originRoute": "/api/actuaciones",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 405,
+      "external_duration_ms": 112460
+    },
+    {
+      "originRoute": "/api/actuaciones",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 823,
+      "external_duration_ms": 16067
+    },
+    {
+      "originRoute": "/api/actualizar-ciudadano",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 1,
+      "external_duration_ms": 62
+    },
+    {
+      "originRoute": "/api/actualizar-ciudadano",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 582,
+      "external_duration_ms": 359586
+    },
+    {
+      "originRoute": "/api/actualizar-ciudadano",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 240,
+      "external_duration_ms": 5495
+    },
+    {
+      "originRoute": "/api/admin/liberar-caja",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 460,
+      "external_duration_ms": 2523
+    },
+    {
+      "originRoute": "/api/anular-recibo-admin",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 27,
+      "external_duration_ms": 7292
+    },
+    {
+      "originRoute": "/api/anular-recibo-admin",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 18,
+      "external_duration_ms": 434
+    },
+    {
+      "originRoute": "/api/caja/compilar-recibos-caja",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 1,
+      "external_duration_ms": 34
+    },
+    {
+      "originRoute": "/api/caja/compilar-recibos-caja",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 102,
+      "external_duration_ms": 33710
+    },
+    {
+      "originRoute": "/api/caja/compilar-recibos-caja",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 102,
+      "external_duration_ms": 1413
+    },
+    {
+      "originRoute": "/api/caja/editar-ciudadano-caja",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 163,
+      "external_duration_ms": 52270
+    },
+    {
+      "originRoute": "/api/caja/editar-ciudadano-caja",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 80,
+      "external_duration_ms": 1224
+    },
+    {
+      "originRoute": "/api/casos",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 3,
+      "external_duration_ms": 142
+    },
+    {
+      "originRoute": "/api/casos",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 239,
+      "external_duration_ms": 61549
+    },
+    {
+      "originRoute": "/api/casos",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 108,
+      "external_duration_ms": 1356
+    },
+    {
+      "originRoute": "/api/casos/[id]",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 21,
+      "external_duration_ms": 3558
+    },
+    {
+      "originRoute": "/api/casos/[id]",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 16,
+      "external_duration_ms": 178
+    },
+    {
+      "originRoute": "/api/casos/[id]/eventos",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 6,
+      "external_duration_ms": 1031
+    },
+    {
+      "originRoute": "/api/casos/[id]/eventos",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 4,
+      "external_duration_ms": 89
+    },
+    {
+      "originRoute": "/api/catalogos",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 125,
+      "external_duration_ms": 5837
+    },
+    {
+      "originRoute": "/api/catalogos",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 1117,
+      "external_duration_ms": 485118
+    },
+    {
+      "originRoute": "/api/catalogos",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 2259,
+      "external_duration_ms": 26460
+    },
+    {
+      "originRoute": "/api/cierre-diario",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 110,
+      "external_duration_ms": 32271
+    },
+    {
+      "originRoute": "/api/cierre-diario",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 113,
+      "external_duration_ms": 1405
+    },
+    {
+      "originRoute": "/api/configuracion",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 2,
+      "external_duration_ms": 323
+    },
+    {
+      "originRoute": "/api/configuracion",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 4,
+      "external_duration_ms": 14
+    },
+    {
+      "originRoute": "/api/cron/backup-excel",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 60,
+      "external_duration_ms": 3922
+    },
+    {
+      "originRoute": "/api/cron/backup-excel",
+      "requestHostname": "www.googleapis.com",
+      "external_calls": 180,
+      "external_duration_ms": 293830
+    },
+    {
+      "originRoute": "/api/cron/turnero-cierre-diario",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 54,
+      "external_duration_ms": 5023
+    },
+    {
+      "originRoute": "/api/dashboard-admin",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 140,
+      "external_duration_ms": 6752
+    },
+    {
+      "originRoute": "/api/dashboard-admin",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 2136,
+      "external_duration_ms": 696916
+    },
+    {
+      "originRoute": "/api/dashboard-admin",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 723,
+      "external_duration_ms": 16962
+    },
+    {
+      "originRoute": "/api/dashboard-consultas",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 3,
+      "external_duration_ms": 124
+    },
+    {
+      "originRoute": "/api/dashboard-consultas",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 93,
+      "external_duration_ms": 31530
+    },
+    {
+      "originRoute": "/api/dashboard-reportes",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 5,
+      "external_duration_ms": 297
+    },
+    {
+      "originRoute": "/api/dashboard-reportes",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 82,
+      "external_duration_ms": 27271
+    },
+    {
+      "originRoute": "/api/detalle-ciudadano",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 2,
+      "external_duration_ms": 105
+    },
+    {
+      "originRoute": "/api/detalle-ciudadano",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 1286,
+      "external_duration_ms": 3743553
+    },
+    {
+      "originRoute": "/api/detalle-ciudadano",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 2546,
+      "external_duration_ms": 35431
+    },
+    {
+      "originRoute": "/api/detalle-ciudadano-caja",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 6,
+      "external_duration_ms": 190
+    },
+    {
+      "originRoute": "/api/detalle-ciudadano-caja",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 639,
+      "external_duration_ms": 627849
+    },
+    {
+      "originRoute": "/api/detalle-ciudadano-caja",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 1282,
+      "external_duration_ms": 11486
+    },
+    {
+      "originRoute": "/api/docfirmar",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 101,
+      "external_duration_ms": 5159
+    },
+    {
+      "originRoute": "/api/docfirmar",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 1433,
+      "external_duration_ms": 461024
+    },
+    {
+      "originRoute": "/api/docfirmar",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 1127,
+      "external_duration_ms": 19308
+    },
+    {
+      "originRoute": "/api/docfirmar/generar-pdf",
+      "requestHostname": "api.resend.com",
+      "external_calls": 76,
+      "external_duration_ms": 45092
+    },
+    {
+      "originRoute": "/api/docfirmar/generar-pdf",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 223,
+      "external_duration_ms": 10988
+    },
+    {
+      "originRoute": "/api/docfirmar/generar-pdf",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 2083,
+      "external_duration_ms": 521547
+    },
+    {
+      "originRoute": "/api/docfirmar/generar-pdf",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 617,
+      "external_duration_ms": 11795
+    },
+    {
+      "originRoute": "/api/docfirmar/generar-pdf",
+      "requestHostname": "www.googleapis.com",
+      "external_calls": 1053,
+      "external_duration_ms": 461567
+    },
+    {
+      "originRoute": "/api/eliminar-ciudadano",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 16,
+      "external_duration_ms": 12774
+    },
+    {
+      "originRoute": "/api/eliminar-ciudadano",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 8,
+      "external_duration_ms": 215
+    },
+    {
+      "originRoute": "/api/eliminar-visita",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 26,
+      "external_duration_ms": 893
+    },
+    {
+      "originRoute": "/api/eliminar-visita",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 78,
+      "external_duration_ms": 20722
+    },
+    {
+      "originRoute": "/api/eliminar-visita",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 78,
+      "external_duration_ms": 1426
+    },
+    {
+      "originRoute": "/api/entrega",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 10,
+      "external_duration_ms": 488
+    },
+    {
+      "originRoute": "/api/entrega",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 785,
+      "external_duration_ms": 286000
+    },
+    {
+      "originRoute": "/api/entrega",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 433,
+      "external_duration_ms": 5878
+    },
+    {
+      "originRoute": "/api/entrega/registrar",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 1,
+      "external_duration_ms": 37
+    },
+    {
+      "originRoute": "/api/entrega/registrar",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 422,
+      "external_duration_ms": 120091
+    },
+    {
+      "originRoute": "/api/entrega/registrar",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 424,
+      "external_duration_ms": 6554
+    },
+    {
+      "originRoute": "/api/estadisticas-gc",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 1,
+      "external_duration_ms": 49
+    },
+    {
+      "originRoute": "/api/estadisticas-gc",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 40,
+      "external_duration_ms": 12624
+    },
+    {
+      "originRoute": "/api/estadisticas-visitas",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 44,
+      "external_duration_ms": 2154
+    },
+    {
+      "originRoute": "/api/estadisticas-visitas",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 1680,
+      "external_duration_ms": 639159
+    },
+    {
+      "originRoute": "/api/estadisticas-visitas",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 2736,
+      "external_duration_ms": 18077
+    },
+    {
+      "originRoute": "/api/expedienteciudadano",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 342,
+      "external_duration_ms": 104692
+    },
+    {
+      "originRoute": "/api/expedienteciudadano",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 68,
+      "external_duration_ms": 846
+    },
+    {
+      "originRoute": "/api/expedienteciudadano/foto",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 5,
+      "external_duration_ms": 1836
+    },
+    {
+      "originRoute": "/api/expedienteciudadano/foto",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 2,
+      "external_duration_ms": 5
+    },
+    {
+      "originRoute": "/api/expedienteciudadano/foto",
+      "requestHostname": "www.googleapis.com",
+      "external_calls": 1,
+      "external_duration_ms": 322
+    },
+    {
+      "originRoute": "/api/filtros-reportes",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 9,
+      "external_duration_ms": 475
+    },
+    {
+      "originRoute": "/api/filtros-reportes",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 159,
+      "external_duration_ms": 38472
+    },
+    {
+      "originRoute": "/api/firmas",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 81,
+      "external_duration_ms": 2776
+    },
+    {
+      "originRoute": "/api/firmas",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 101,
+      "external_duration_ms": 22212
+    },
+    {
+      "originRoute": "/api/firmas",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 202,
+      "external_duration_ms": 1006
+    },
+    {
+      "originRoute": "/api/generar-recibo",
+      "requestHostname": "api.resend.com",
+      "external_calls": 251,
+      "external_duration_ms": 101747
+    },
+    {
+      "originRoute": "/api/generar-recibo",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 2,
+      "external_duration_ms": 71
+    },
+    {
+      "originRoute": "/api/generar-recibo",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 2851,
+      "external_duration_ms": 694273
+    },
+    {
+      "originRoute": "/api/generar-recibo",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 4004,
+      "external_duration_ms": 20428
+    },
+    {
+      "originRoute": "/api/historial-ciudadano",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 6,
+      "external_duration_ms": 1644
+    },
+    {
+      "originRoute": "/api/historial-visitas",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 9,
+      "external_duration_ms": 424
+    },
+    {
+      "originRoute": "/api/historial-visitas",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 1676,
+      "external_duration_ms": 680348
+    },
+    {
+      "originRoute": "/api/historial-visitas",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 4621,
+      "external_duration_ms": 31483
+    },
+    {
+      "originRoute": "/api/libro-diario",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 25,
+      "external_duration_ms": 5923
+    },
+    {
+      "originRoute": "/api/libro-diario",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 10,
+      "external_duration_ms": 78
+    },
+    {
+      "originRoute": "/api/libro-diario/detalle/[referencia]",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 3,
+      "external_duration_ms": 959
+    },
+    {
+      "originRoute": "/api/libro-diario/detalle/[referencia]",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 2,
+      "external_duration_ms": 26
+    },
+    {
+      "originRoute": "/api/login",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 106,
+      "external_duration_ms": 5564
+    },
+    {
+      "originRoute": "/api/login",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 964,
+      "external_duration_ms": 510430
+    },
+    {
+      "originRoute": "/api/login",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 1051,
+      "external_duration_ms": 13706
+    },
+    {
+      "originRoute": "/api/logout",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 1459,
+      "external_duration_ms": 9872
+    },
+    {
+      "originRoute": "/api/pdf-cierre",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 110,
+      "external_duration_ms": 486
+    },
+    {
+      "originRoute": "/api/pdf-recibo",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 6,
+      "external_duration_ms": 89
+    },
+    {
+      "originRoute": "/api/pdf-recibo-termico",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 602,
+      "external_duration_ms": 4439
+    },
+    {
+      "originRoute": "/api/perfil-consular",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 125,
+      "external_duration_ms": 48881
+    },
+    {
+      "originRoute": "/api/perfil-consular",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 36,
+      "external_duration_ms": 661
+    },
+    {
+      "originRoute": "/api/planillas-slae",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 235,
+      "external_duration_ms": 62379
+    },
+    {
+      "originRoute": "/api/planillas-slae",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 94,
+      "external_duration_ms": 373
+    },
+    {
+      "originRoute": "/api/registrar-visita",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 1,
+      "external_duration_ms": 35
+    },
+    {
+      "originRoute": "/api/registrar-visita",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 4617,
+      "external_duration_ms": 1254658
+    },
+    {
+      "originRoute": "/api/registrar-visita",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 9095,
+      "external_duration_ms": 51666
+    },
+    {
+      "originRoute": "/api/registro-consular",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 28,
+      "external_duration_ms": 1064
+    },
+    {
+      "originRoute": "/api/registro-consular",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 1612,
+      "external_duration_ms": 952400
+    },
+    {
+      "originRoute": "/api/registro-consular",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 3296,
+      "external_duration_ms": 56989
+    },
+    {
+      "originRoute": "/api/reimprimir-recibo",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 4,
+      "external_duration_ms": 837
+    },
+    {
+      "originRoute": "/api/reporte-admin",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 1,
+      "external_duration_ms": 37
+    },
+    {
+      "originRoute": "/api/reporte-admin",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 144,
+      "external_duration_ms": 36402
+    },
+    {
+      "originRoute": "/api/reporte-consultas",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 42,
+      "external_duration_ms": 11233
+    },
+    {
+      "originRoute": "/api/reporte-diario-visitas",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 8,
+      "external_duration_ms": 3376
+    },
+    {
+      "originRoute": "/api/reporte-visitas",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 1,
+      "external_duration_ms": 281
+    },
+    {
+      "originRoute": "/api/reportes-entregados",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 21,
+      "external_duration_ms": 1038
+    },
+    {
+      "originRoute": "/api/reportes-entregados",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 1882,
+      "external_duration_ms": 668076
+    },
+    {
+      "originRoute": "/api/reportes-entregados/anios",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 5,
+      "external_duration_ms": 237
+    },
+    {
+      "originRoute": "/api/reportes-entregados/anios",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 752,
+      "external_duration_ms": 262938
+    },
+    {
+      "originRoute": "/api/reportes-entregados/anios",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 1129,
+      "external_duration_ms": 15242
+    },
+    {
+      "originRoute": "/api/reportes-entregados/catalogos/nacionalidades",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 100,
+      "external_duration_ms": 29169
+    },
+    {
+      "originRoute": "/api/reportes-entregados/excel",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 14,
+      "external_duration_ms": 4632
+    },
+    {
+      "originRoute": "/api/reportes-entregados/guardar",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 72,
+      "external_duration_ms": 6596
+    },
+    {
+      "originRoute": "/api/reportes-entregados/guardar",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 841,
+      "external_duration_ms": 261841
+    },
+    {
+      "originRoute": "/api/reportes-entregados/guardar",
+      "requestHostname": "www.googleapis.com",
+      "external_calls": 571,
+      "external_duration_ms": 383953
+    },
+    {
+      "originRoute": "/api/resumen-actuaciones",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 40,
+      "external_duration_ms": 11366
+    },
+    {
+      "originRoute": "/api/resumen-caja",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 104,
+      "external_duration_ms": 6529
+    },
+    {
+      "originRoute": "/api/resumen-caja",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 761,
+      "external_duration_ms": 239254
+    },
+    {
+      "originRoute": "/api/seleccionar-caja",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 9571,
+      "external_duration_ms": 28883
+    },
+    {
+      "originRoute": "/api/sellos",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 84,
+      "external_duration_ms": 2916
+    },
+    {
+      "originRoute": "/api/sellos",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 101,
+      "external_duration_ms": 23356
+    },
+    {
+      "originRoute": "/api/sellos",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 202,
+      "external_duration_ms": 999
+    },
+    {
+      "originRoute": "/api/session",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 5582,
+      "external_duration_ms": 90353
+    },
+    {
+      "originRoute": "/api/sgc/actualizar-ciudadano",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 63,
+      "external_duration_ms": 19512
+    },
+    {
+      "originRoute": "/api/sgc/actualizar-ciudadano",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 18,
+      "external_duration_ms": 445
+    },
+    {
+      "originRoute": "/api/sgc/anios",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 19,
+      "external_duration_ms": 919
+    },
+    {
+      "originRoute": "/api/sgc/anios",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 388,
+      "external_duration_ms": 118406
+    },
+    {
+      "originRoute": "/api/sgc/anios",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 790,
+      "external_duration_ms": 11668
+    },
+    {
+      "originRoute": "/api/sgc/desvincular",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 32,
+      "external_duration_ms": 9714
+    },
+    {
+      "originRoute": "/api/sgc/desvincular",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 32,
+      "external_duration_ms": 193
+    },
+    {
+      "originRoute": "/api/sgc/detalle-ciudadano",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 45,
+      "external_duration_ms": 30265
+    },
+    {
+      "originRoute": "/api/sgc/detalle-ciudadano",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 93,
+      "external_duration_ms": 1157
+    },
+    {
+      "originRoute": "/api/sgc/estadisticas",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 58,
+      "external_duration_ms": 3134
+    },
+    {
+      "originRoute": "/api/sgc/estadisticas",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 2214,
+      "external_duration_ms": 538063
+    },
+    {
+      "originRoute": "/api/sgc/estadisticas",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 1490,
+      "external_duration_ms": 15375
+    },
+    {
+      "originRoute": "/api/sgc/pendientes",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 198,
+      "external_duration_ms": 9962
+    },
+    {
+      "originRoute": "/api/sgc/pendientes",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 3273,
+      "external_duration_ms": 804893
+    },
+    {
+      "originRoute": "/api/sgc/pendientes",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 2207,
+      "external_duration_ms": 34108
+    },
+    {
+      "originRoute": "/api/sgc/sin-planilla",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 184,
+      "external_duration_ms": 43823
+    },
+    {
+      "originRoute": "/api/sgc/sin-planilla",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 184,
+      "external_duration_ms": 1811
+    },
+    {
+      "originRoute": "/api/sgc/vinculadas",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 81,
+      "external_duration_ms": 4055
+    },
+    {
+      "originRoute": "/api/sgc/vinculadas",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 1476,
+      "external_duration_ms": 385619
+    },
+    {
+      "originRoute": "/api/sgc/vinculadas",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 1490,
+      "external_duration_ms": 21179
+    },
+    {
+      "originRoute": "/api/sgc/vincular",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 3,
+      "external_duration_ms": 192
+    },
+    {
+      "originRoute": "/api/sgc/vincular",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 1193,
+      "external_duration_ms": 306708
+    },
+    {
+      "originRoute": "/api/sgc/vincular",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 1239,
+      "external_duration_ms": 13315
+    },
+    {
+      "originRoute": "/api/tramites-ciudadano",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 3,
+      "external_duration_ms": 156
+    },
+    {
+      "originRoute": "/api/tramites-ciudadano",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 5096,
+      "external_duration_ms": 1277514
+    },
+    {
+      "originRoute": "/api/turnero/dispositivos",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 20,
+      "external_duration_ms": 98
+    },
+    {
+      "originRoute": "/api/turnos",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 28,
+      "external_duration_ms": 1113
+    },
+    {
+      "originRoute": "/api/turnos",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 5875,
+      "external_duration_ms": 1367821
+    },
+    {
+      "originRoute": "/api/turnos",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 73221,
+      "external_duration_ms": 397875
+    },
+    {
+      "originRoute": "/api/turnos/eventos",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 12345,
+      "external_duration_ms": 123828
+    },
+    {
+      "originRoute": "/api/turnos/publico/eventos",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 10654,
+      "external_duration_ms": 113895
+    },
+    {
+      "originRoute": "/api/usuarios-admin",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 124,
+      "external_duration_ms": 30404
+    },
+    {
+      "originRoute": "/api/usuarios-admin",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 223,
+      "external_duration_ms": 1431
+    },
+    {
+      "originRoute": "/api/validar-documento",
+      "requestHostname": "docs.google.com",
+      "external_calls": 300,
+      "external_duration_ms": 251280
+    },
+    {
+      "originRoute": "/api/validar-documento",
+      "requestHostname": "oauth2.googleapis.com",
+      "external_calls": 79,
+      "external_duration_ms": 5274
+    },
+    {
+      "originRoute": "/api/validar-documento",
+      "requestHostname": "sheets.googleapis.com",
+      "external_calls": 1293,
+      "external_duration_ms": 884075
+    },
+    {
+      "originRoute": "/atencion",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 134,
+      "external_duration_ms": 4560
+    },
+    {
+      "originRoute": "/casos",
+      "requestHostname": "tidy-impala-298687.upstash.io",
+      "external_calls": 15,
+      "external_duration_ms": 447
+    }
+  ],
+  "data": [],
+  "queryId": "observability-api-8cadcf80-a9f7-4a50-af45-d0df373a9962",
+  "meta": {
+    "outputs": {
+      "external_calls": {
+        "kind": "metric",
+        "metric": "vercel.external_api_request.count",
+        "aggregation": "count",
+        "unit": "count"
+      },
+      "external_duration_ms": {
+        "kind": "metric",
+        "metric": "vercel.external_api_request.request_duration_ms",
+        "aggregation": "sum",
+        "unit": "milliseconds"
+      }
+    },
+    "effectiveTimeRange": {
+      "start": "2026-11-01T00:00:00.000Z",
+      "end": "2026-12-01T00:00:00.000Z"
+    }
+  }
+}

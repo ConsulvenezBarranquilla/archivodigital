@@ -1,0 +1,1000 @@
+﻿{
+  "query": {
+    "metrics": {
+      "cpu": {
+        "metric": "vercel.function_invocation.function_cpu_time_ms",
+        "aggregation": "sum"
+      },
+      "invocations": {
+        "metric": "vercel.function_invocation.count",
+        "aggregation": "count"
+      },
+      "duration_avg": {
+        "metric": "vercel.function_invocation.function_duration_ms",
+        "aggregation": "avg"
+      },
+      "memory_max": {
+        "metric": "vercel.function_invocation.peak_memory_mb",
+        "aggregation": "max"
+      },
+      "ttfb_p75": {
+        "metric": "vercel.function_invocation.ttfb_ms",
+        "aggregation": "p75"
+      },
+      "ttfb_p95": {
+        "metric": "vercel.function_invocation.ttfb_ms",
+        "aggregation": "p95"
+      },
+      "throttle_avg": {
+        "metric": "vercel.function_invocation.cpu_throttle_percent",
+        "aggregation": "avg"
+      },
+      "errors": {
+        "metric": "vercel.function_invocation.count",
+        "aggregation": "count",
+        "filter": "httpStatus >= 500"
+      },
+      "total": {
+        "metric": "vercel.function_invocation.count",
+        "aggregation": "count"
+      }
+    },
+    "formulas": {
+      "errorRate": "errors / total * 100"
+    },
+    "outputs": [
+      "cpu",
+      "invocations",
+      "duration_avg",
+      "memory_max",
+      "ttfb_p75",
+      "ttfb_p95",
+      "throttle_avg",
+      "errorRate"
+    ],
+    "groupBy": [
+      "route"
+    ],
+    "rowLimit": 1000,
+    "scope": {
+      "ownerId": "team_zFyCxxfnJCjmOCT0dES3dVE5",
+      "projectIds": [
+        "prj_qne15LLvJNnOtyT2ezIEbgm6DehV"
+      ]
+    },
+    "timeRange": {
+      "start": "2026-11-01T00:00:00.000Z",
+      "end": "2026-12-01T00:00:00.000Z"
+    }
+  },
+  "summary": [
+    {
+      "route": "/",
+      "cpu": 730,
+      "invocations": 19,
+      "duration_avg": 108,
+      "memory_max": 211,
+      "ttfb_p75": 129,
+      "ttfb_p95": 805,
+      "throttle_avg": 14.835760360557265,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/actuaciones",
+      "cpu": 95986.16666666667,
+      "invocations": 456,
+      "duration_avg": 609.063596491228,
+      "memory_max": 437,
+      "ttfb_p75": 760.611083984375,
+      "ttfb_p95": 2343,
+      "throttle_avg": 10.500536917980437,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/actualizar-ciudadano",
+      "cpu": 34431.666666666664,
+      "invocations": 121,
+      "duration_avg": 3253.9504132231405,
+      "memory_max": 436,
+      "ttfb_p75": 1917,
+      "ttfb_p95": 2591,
+      "throttle_avg": 7.956071294833528,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/admin/liberar-caja",
+      "cpu": 2970,
+      "invocations": 94,
+      "duration_avg": 53.1063829787234,
+      "memory_max": 469,
+      "ttfb_p75": 77,
+      "ttfb_p95": 125,
+      "throttle_avg": 12.472630075165332,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/anular-recibo-admin",
+      "cpu": 1010,
+      "invocations": 9,
+      "duration_avg": 920.1111111111111,
+      "memory_max": 332,
+      "ttfb_p75": 860,
+      "ttfb_p95": 1790,
+      "throttle_avg": 3.70873984715356,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/caja/compilar-recibos-caja",
+      "cpu": 158880,
+      "invocations": 59,
+      "duration_avg": 3675.0169491525426,
+      "memory_max": 594,
+      "ttfb_p75": 4231,
+      "ttfb_p95": 5838,
+      "throttle_avg": 14.763307533192044,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/caja/editar-ciudadano-caja",
+      "cpu": 9250,
+      "invocations": 46,
+      "duration_avg": 1341.9782608695652,
+      "memory_max": 392,
+      "ttfb_p75": 1927,
+      "ttfb_p95": 2577,
+      "throttle_avg": 8.253385831709354,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/casos",
+      "cpu": 14705,
+      "invocations": 45,
+      "duration_avg": 1515.4,
+      "memory_max": 388,
+      "ttfb_p75": 1771,
+      "ttfb_p95": 2547,
+      "throttle_avg": 8.499519869513215,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/casos/[id]",
+      "cpu": 520,
+      "invocations": 4,
+      "duration_avg": 1000.25,
+      "memory_max": 380,
+      "ttfb_p75": 1033,
+      "ttfb_p95": 1173,
+      "throttle_avg": 4.662387049755095,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/casos/[id]/eventos",
+      "cpu": 340,
+      "invocations": 1,
+      "duration_avg": 1410,
+      "memory_max": 336,
+      "ttfb_p75": 1424,
+      "ttfb_p95": 1424,
+      "throttle_avg": 10.070921985815604,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/catalogos",
+      "cpu": 138800.8333333333,
+      "invocations": 1238,
+      "duration_avg": 569.6082390953151,
+      "memory_max": 506,
+      "ttfb_p75": 587.5925903320312,
+      "ttfb_p95": 2152.073974609375,
+      "throttle_avg": 8.161658479945476,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/cierre-diario",
+      "cpu": 5510,
+      "invocations": 61,
+      "duration_avg": 619.1967213114754,
+      "memory_max": 472,
+      "ttfb_p75": 664,
+      "ttfb_p95": 905,
+      "throttle_avg": 5.89437690644061,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/configuracion",
+      "cpu": 60,
+      "invocations": 3,
+      "duration_avg": 133,
+      "memory_max": 341,
+      "ttfb_p75": 207,
+      "ttfb_p95": 207,
+      "throttle_avg": 3.8539144471347857,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/cron/backup-excel",
+      "cpu": 30260,
+      "invocations": 30,
+      "duration_avg": 6597.133333333333,
+      "memory_max": 323,
+      "ttfb_p75": 6778,
+      "ttfb_p95": 7528,
+      "throttle_avg": 2.8198395889857717,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/cron/turnero-cierre-diario",
+      "cpu": 5280,
+      "invocations": 27,
+      "duration_avg": 395.4074074074074,
+      "memory_max": 330,
+      "ttfb_p75": 455,
+      "ttfb_p95": 498,
+      "throttle_avg": 17.991520063847815,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/dashboard-admin",
+      "cpu": 167166.16666666666,
+      "invocations": 417,
+      "duration_avg": 2352.884892086331,
+      "memory_max": 504,
+      "ttfb_p75": 3217.666748046875,
+      "ttfb_p95": 4647,
+      "throttle_avg": 7.443518654306133,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/dashboard-consultas",
+      "cpu": 6640,
+      "invocations": 31,
+      "duration_avg": 1221.741935483871,
+      "memory_max": 424,
+      "ttfb_p75": 1620,
+      "ttfb_p95": 1936,
+      "throttle_avg": 4.998276385086725,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/dashboard-reportes",
+      "cpu": 7250,
+      "invocations": 82,
+      "duration_avg": 447.7439024390244,
+      "memory_max": 399,
+      "ttfb_p75": 439,
+      "ttfb_p95": 1514,
+      "throttle_avg": 6.752429367242809,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/detalle-ciudadano",
+      "cpu": 212296.32401656313,
+      "invocations": 1274,
+      "duration_avg": 3153.7731554160127,
+      "memory_max": 523,
+      "ttfb_p75": 764.1358032226562,
+      "ttfb_p95": 1080.70068359375,
+      "throttle_avg": 10.495045354651607,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/detalle-ciudadano-caja",
+      "cpu": 105521,
+      "invocations": 676,
+      "duration_avg": 1135.9319526627219,
+      "memory_max": 515,
+      "ttfb_p75": 891.2333374023438,
+      "ttfb_p95": 1701,
+      "throttle_avg": 8.622088066332259,
+      "errorRate": 0.14792899408284024
+    },
+    {
+      "route": "/api/docfirmar",
+      "cpu": 160063.33333333334,
+      "invocations": 630,
+      "duration_avg": 653.6619047619048,
+      "memory_max": 474,
+      "ttfb_p75": 610.46875,
+      "ttfb_p95": 2130,
+      "throttle_avg": 12.52152304831556,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/docfirmar/generar-pdf",
+      "cpu": 381049.44444444444,
+      "invocations": 316,
+      "duration_avg": 4630.477848101265,
+      "memory_max": 519,
+      "ttfb_p75": 5865,
+      "ttfb_p95": 11231,
+      "throttle_avg": 9.432287108717874,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/eliminar-ciudadano",
+      "cpu": 1330,
+      "invocations": 4,
+      "duration_avg": 3479.75,
+      "memory_max": 360,
+      "ttfb_p75": 4275,
+      "ttfb_p95": 6953,
+      "throttle_avg": 4.07477460317908,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/eliminar-visita",
+      "cpu": 3520,
+      "invocations": 39,
+      "duration_avg": 642.2564102564103,
+      "memory_max": 482,
+      "ttfb_p75": 693,
+      "ttfb_p95": 1111,
+      "throttle_avg": 6.31437600860087,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/entrega",
+      "cpu": 79293.33333333333,
+      "invocations": 240,
+      "duration_avg": 914.6958333333333,
+      "memory_max": 525,
+      "ttfb_p75": 1032,
+      "ttfb_p95": 2023,
+      "throttle_avg": 14.33833197854429,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/entrega/registrar",
+      "cpu": 21951.666666666668,
+      "invocations": 220,
+      "duration_avg": 641.35,
+      "memory_max": 430,
+      "ttfb_p75": 682,
+      "ttfb_p95": 1165,
+      "throttle_avg": 7.093323592931833,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/estadisticas-gc",
+      "cpu": 1823.3333333333335,
+      "invocations": 15,
+      "duration_avg": 967.2666666666667,
+      "memory_max": 376,
+      "ttfb_p75": 1307,
+      "ttfb_p95": 2744,
+      "throttle_avg": 6.503767585747849,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/estadisticas-visitas",
+      "cpu": 161845.1666666667,
+      "invocations": 1431,
+      "duration_avg": 535.6009783368274,
+      "memory_max": 538,
+      "ttfb_p75": 541.6749877929688,
+      "ttfb_p95": 1353.5242919921875,
+      "throttle_avg": 7.63508010353073,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/expedienteciudadano",
+      "cpu": 20130,
+      "invocations": 34,
+      "duration_avg": 1903.8823529411766,
+      "memory_max": 428,
+      "ttfb_p75": 2097,
+      "ttfb_p95": 3391,
+      "throttle_avg": 13.869376134236632,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/expedienteciudadano/foto",
+      "cpu": 120,
+      "invocations": 1,
+      "duration_avg": 1572,
+      "memory_max": 383,
+      "ttfb_p75": 1583,
+      "ttfb_p95": 1583,
+      "throttle_avg": 0.1272264631043257,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/filtros-reportes",
+      "cpu": 8501.666666666668,
+      "invocations": 82,
+      "duration_avg": 602.0121951219512,
+      "memory_max": 422,
+      "ttfb_p75": 606,
+      "ttfb_p95": 1619,
+      "throttle_avg": 5.003607256209794,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/firmas",
+      "cpu": 5195,
+      "invocations": 102,
+      "duration_avg": 294.8529411764706,
+      "memory_max": 416,
+      "ttfb_p75": 337,
+      "ttfb_p95": 429,
+      "throttle_avg": 6.494677260435537,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/generar-recibo",
+      "cpu": 80021.60353535354,
+      "invocations": 310,
+      "duration_avg": 3214.932258064516,
+      "memory_max": 535,
+      "ttfb_p75": 3653.125,
+      "ttfb_p95": 4941,
+      "throttle_avg": 8.98546936353589,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/historial-ciudadano",
+      "cpu": 210,
+      "invocations": 3,
+      "duration_avg": 639.3333333333334,
+      "memory_max": 340,
+      "ttfb_p75": 865,
+      "ttfb_p95": 865,
+      "throttle_avg": 4.37933372559145,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/historial-visitas",
+      "cpu": 171628.1666666667,
+      "invocations": 2312,
+      "duration_avg": 363.4381487889273,
+      "memory_max": 538,
+      "ttfb_p75": 443.1797180175781,
+      "ttfb_p95": 802.9467163085938,
+      "throttle_avg": 9.652563356316607,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/libro-diario",
+      "cpu": 900,
+      "invocations": 5,
+      "duration_avg": 1394.2,
+      "memory_max": 350,
+      "ttfb_p75": 1555,
+      "ttfb_p95": 1705,
+      "throttle_avg": 3.1884364250818673,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/libro-diario/detalle/[referencia]",
+      "cpu": 110,
+      "invocations": 1,
+      "duration_avg": 1128,
+      "memory_max": 296,
+      "ttfb_p75": 1137,
+      "ttfb_p95": 1137,
+      "throttle_avg": 3.8120567375886525,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/login",
+      "cpu": 72760.71428571429,
+      "invocations": 1100,
+      "duration_avg": 549.0572727272727,
+      "memory_max": 498,
+      "ttfb_p75": 470.40625,
+      "ttfb_p95": 2012.5,
+      "throttle_avg": 6.428343125208383,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/logout",
+      "cpu": 17660,
+      "invocations": 462,
+      "duration_avg": 53.116883116883116,
+      "memory_max": 510,
+      "ttfb_p75": 72.11111450195312,
+      "ttfb_p95": 172,
+      "throttle_avg": 18.10239390723269,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/pdf-cierre",
+      "cpu": 160170,
+      "invocations": 55,
+      "duration_avg": 3339.6,
+      "memory_max": 604,
+      "ttfb_p75": 3456,
+      "ttfb_p95": 3796,
+      "throttle_avg": 15.0858727821232,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/pdf-recibo",
+      "cpu": 1130,
+      "invocations": 3,
+      "duration_avg": 421.3333333333333,
+      "memory_max": 351,
+      "ttfb_p75": 633,
+      "ttfb_p95": 633,
+      "throttle_avg": 32.45732519271328,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/pdf-recibo-termico",
+      "cpu": 95596,
+      "invocations": 301,
+      "duration_avg": 348.0299003322259,
+      "memory_max": 534,
+      "ttfb_p75": 413.25,
+      "ttfb_p95": 612,
+      "throttle_avg": 31.9195123166937,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/perfil-consular",
+      "cpu": 9240,
+      "invocations": 19,
+      "duration_avg": 913.7894736842105,
+      "memory_max": 419,
+      "ttfb_p75": 1109,
+      "ttfb_p95": 2291,
+      "throttle_avg": 16.40072402167778,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/planillas-slae",
+      "cpu": 21162.5,
+      "invocations": 47,
+      "duration_avg": 1195.659574468085,
+      "memory_max": 465,
+      "ttfb_p75": 1376,
+      "ttfb_p95": 1638,
+      "throttle_avg": 15.8553134347551,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/registrar-visita",
+      "cpu": 78959.62554112556,
+      "invocations": 1011,
+      "duration_avg": 1376.7190900098913,
+      "memory_max": 538,
+      "ttfb_p75": 1522.8775634765625,
+      "ttfb_p95": 2378,
+      "throttle_avg": 4.371596831931838,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/registro-consular",
+      "cpu": 303988.72222222225,
+      "invocations": 1734,
+      "duration_avg": 776.3183391003461,
+      "memory_max": 538,
+      "ttfb_p75": 865.6909790039062,
+      "ttfb_p95": 1364.0670166015625,
+      "throttle_avg": 10.050683484723873,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/reimprimir-recibo",
+      "cpu": 90,
+      "invocations": 2,
+      "duration_avg": 454.5,
+      "memory_max": 351,
+      "ttfb_p75": 489,
+      "ttfb_p95": 489,
+      "throttle_avg": 0.44122358240542087,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/reporte-admin",
+      "cpu": 6675,
+      "invocations": 72,
+      "duration_avg": 591.7361111111111,
+      "memory_max": 423,
+      "ttfb_p75": 584,
+      "ttfb_p95": 1414,
+      "throttle_avg": 3.7584262451734967,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/reporte-consultas",
+      "cpu": 2190,
+      "invocations": 21,
+      "duration_avg": 614.1904761904761,
+      "memory_max": 473,
+      "ttfb_p75": 624,
+      "ttfb_p95": 1113,
+      "throttle_avg": 6.511751218306822,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/reporte-diario-visitas",
+      "cpu": 700,
+      "invocations": 8,
+      "duration_avg": 513.75,
+      "memory_max": 334,
+      "ttfb_p75": 557,
+      "ttfb_p95": 938,
+      "throttle_avg": 10.38748070645117,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/reporte-visitas",
+      "cpu": 190,
+      "invocations": 1,
+      "duration_avg": 466,
+      "memory_max": 350,
+      "ttfb_p75": 474,
+      "ttfb_p95": 474,
+      "throttle_avg": 21.244635193133046,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/reportes-entregados",
+      "cpu": 99150,
+      "invocations": 895,
+      "duration_avg": 391.4145251396648,
+      "memory_max": 472,
+      "ttfb_p75": 469.1666564941406,
+      "ttfb_p95": 880,
+      "throttle_avg": 15.522997081489263,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/reportes-entregados/anios",
+      "cpu": 59756.666666666664,
+      "invocations": 600,
+      "duration_avg": 278.7216666666667,
+      "memory_max": 431,
+      "ttfb_p75": 462.5,
+      "ttfb_p95": 755,
+      "throttle_avg": 18.258380053245784,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/reportes-entregados/catalogos/nacionalidades",
+      "cpu": 4055,
+      "invocations": 106,
+      "duration_avg": 302.2641509433962,
+      "memory_max": 398,
+      "ttfb_p75": 321,
+      "ttfb_p95": 917,
+      "throttle_avg": 7.021618611335008,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/reportes-entregados/excel",
+      "cpu": 4590,
+      "invocations": 10,
+      "duration_avg": 696.6,
+      "memory_max": 403,
+      "ttfb_p75": 860,
+      "ttfb_p95": 1381,
+      "throttle_avg": 30.47956445385757,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/reportes-entregados/guardar",
+      "cpu": 43577.50000000001,
+      "invocations": 297,
+      "duration_avg": 2300.212121212121,
+      "memory_max": 437,
+      "ttfb_p75": 4478.375,
+      "ttfb_p95": 6501,
+      "throttle_avg": 4.222461051015149,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/resumen-actuaciones",
+      "cpu": 1570,
+      "invocations": 10,
+      "duration_avg": 1270.8,
+      "memory_max": 474,
+      "ttfb_p75": 1304,
+      "ttfb_p95": 2423,
+      "throttle_avg": 6.478153338964603,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/resumen-caja",
+      "cpu": 98883.66666666667,
+      "invocations": 761,
+      "duration_avg": 516.8488830486202,
+      "memory_max": 534,
+      "ttfb_p75": 432.3699951171875,
+      "ttfb_p95": 1913,
+      "throttle_avg": 6.891197691847965,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/seleccionar-caja",
+      "cpu": 37431.30952380952,
+      "invocations": 2316,
+      "duration_avg": 24.746977547495682,
+      "memory_max": 493,
+      "ttfb_p75": 32.50238037109375,
+      "ttfb_p95": 70,
+      "throttle_avg": 8.73298790011797,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/sellos",
+      "cpu": 7045,
+      "invocations": 101,
+      "duration_avg": 338.7227722772277,
+      "memory_max": 443,
+      "ttfb_p75": 352,
+      "ttfb_p95": 671,
+      "throttle_avg": 6.804368258469139,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/session",
+      "cpu": 164107.5,
+      "invocations": 3162,
+      "duration_avg": 123.06546489563567,
+      "memory_max": 543,
+      "ttfb_p75": 113.64505767822266,
+      "ttfb_p95": 923.7732543945312,
+      "throttle_avg": 19.085183356916925,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/sgc/actualizar-ciudadano",
+      "cpu": 2596.6666666666665,
+      "invocations": 9,
+      "duration_avg": 2497.222222222222,
+      "memory_max": 373,
+      "ttfb_p75": 2650,
+      "ttfb_p95": 3314,
+      "throttle_avg": 6.6337753371578065,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/sgc/anios",
+      "cpu": 37813.5,
+      "invocations": 459,
+      "duration_avg": 351.96514161220045,
+      "memory_max": 431,
+      "ttfb_p75": 357.3611145019531,
+      "ttfb_p95": 1082,
+      "throttle_avg": 9.870875472998465,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/sgc/desvincular",
+      "cpu": 1000,
+      "invocations": 8,
+      "duration_avg": 979,
+      "memory_max": 360,
+      "ttfb_p75": 1024,
+      "ttfb_p95": 1629,
+      "throttle_avg": 3.1667394440291883,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/sgc/detalle-ciudadano",
+      "cpu": 7895,
+      "invocations": 49,
+      "duration_avg": 822.8367346938776,
+      "memory_max": 390,
+      "ttfb_p75": 904,
+      "ttfb_p95": 1550,
+      "throttle_avg": 10.764082352176272,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/sgc/estadisticas",
+      "cpu": 100443.33333333334,
+      "invocations": 806,
+      "duration_avg": 848.4454094292804,
+      "memory_max": 439,
+      "ttfb_p75": 879.1090698242188,
+      "ttfb_p95": 2084,
+      "throttle_avg": 6.022991902970841,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/sgc/pendientes",
+      "cpu": 382265,
+      "invocations": 1220,
+      "duration_avg": 1132.4573770491804,
+      "memory_max": 484,
+      "ttfb_p75": 1150.7108154296875,
+      "ttfb_p95": 2831,
+      "throttle_avg": 6.885968805058715,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/sgc/sin-planilla",
+      "cpu": 5750,
+      "invocations": 46,
+      "duration_avg": 831.9347826086956,
+      "memory_max": 429,
+      "ttfb_p75": 935,
+      "ttfb_p95": 1031,
+      "throttle_avg": 5.170089515474347,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/sgc/vinculadas",
+      "cpu": 155970,
+      "invocations": 806,
+      "duration_avg": 768.2481389578164,
+      "memory_max": 436,
+      "ttfb_p75": 738.8181762695312,
+      "ttfb_p95": 2238,
+      "throttle_avg": 7.99828721712503,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/sgc/vincular",
+      "cpu": 42374.166666666664,
+      "invocations": 319,
+      "duration_avg": 1104.062695924765,
+      "memory_max": 499,
+      "ttfb_p75": 1185.9375,
+      "ttfb_p95": 2082,
+      "throttle_avg": 5.118815895456983,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/tramites-ciudadano",
+      "cpu": 176712.8333333333,
+      "invocations": 1305,
+      "duration_avg": 892.4528735632184,
+      "memory_max": 538,
+      "ttfb_p75": 931.861083984375,
+      "ttfb_p95": 1260.0625,
+      "throttle_avg": 3.128049670990188,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/turnero/dispositivos",
+      "cpu": 170,
+      "invocations": 4,
+      "duration_avg": 52.5,
+      "memory_max": 374,
+      "ttfb_p75": 46,
+      "ttfb_p95": 134,
+      "throttle_avg": 16.648727714301483,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/turnos",
+      "cpu": 412557.3333333333,
+      "invocations": 16344,
+      "duration_avg": 131.92076603034752,
+      "memory_max": 546,
+      "ttfb_p75": 75.07577514648438,
+      "ttfb_p95": 736.256591796875,
+      "throttle_avg": 15.323018184267472,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/turnos/eventos",
+      "cpu": 2054990.4984296747,
+      "invocations": 4310,
+      "duration_avg": 228025.72436194896,
+      "memory_max": 348,
+      "ttfb_p75": 45.72906494140625,
+      "ttfb_p95": 273.75323486328125,
+      "throttle_avg": 1.0853774150272884,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/turnos/publico/eventos",
+      "cpu": 3055931.3006438003,
+      "invocations": 2579,
+      "duration_avg": 239610.49166343544,
+      "memory_max": 350,
+      "ttfb_p75": 78.8687515258789,
+      "ttfb_p95": 339.5309753417969,
+      "throttle_avg": 0.045332987964673395,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/usuarios-admin",
+      "cpu": 4510,
+      "invocations": 134,
+      "duration_avg": 268.5149253731343,
+      "memory_max": 439,
+      "ttfb_p75": 315,
+      "ttfb_p95": 530,
+      "throttle_avg": 8.479143740594266,
+      "errorRate": 0
+    },
+    {
+      "route": "/api/validar-documento",
+      "cpu": 131609.16666666666,
+      "invocations": 673,
+      "duration_avg": 1204.3774145616642,
+      "memory_max": 428,
+      "ttfb_p75": 1606.5943603515625,
+      "ttfb_p95": 3060,
+      "throttle_avg": 7.823035566472642,
+      "errorRate": 0
+    },
+    {
+      "route": "/atencion",
+      "cpu": 25140,
+      "invocations": 979,
+      "duration_avg": 44.284984678243106,
+      "memory_max": 253,
+      "ttfb_p75": 41.89795684814453,
+      "ttfb_p95": 210,
+      "throttle_avg": 18.291211808541178,
+      "errorRate": 0
+    },
+    {
+      "route": "/casos",
+      "cpu": 20810,
+      "invocations": 933,
+      "duration_avg": 46.139335476956056,
+      "memory_max": 254,
+      "ttfb_p75": 38.510990142822266,
+      "ttfb_p95": 230,
+      "throttle_avg": 17.633673392063358,
+      "errorRate": 0
+    }
+  ],
+  "data": [],
+  "queryId": "observability-api-bb27cb47-8397-45db-a4c4-157bbca5df5d",
+  "meta": {
+    "outputs": {
+      "cpu": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.function_cpu_time_ms",
+        "aggregation": "sum",
+        "unit": "milliseconds"
+      },
+      "invocations": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.count",
+        "aggregation": "count",
+        "unit": "count"
+      },
+      "duration_avg": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.function_duration_ms",
+        "aggregation": "avg",
+        "unit": "milliseconds"
+      },
+      "memory_max": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.peak_memory_mb",
+        "aggregation": "max",
+        "unit": "megabytes"
+      },
+      "ttfb_p75": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.ttfb_ms",
+        "aggregation": "p75",
+        "unit": "milliseconds"
+      },
+      "ttfb_p95": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.ttfb_ms",
+        "aggregation": "p95",
+        "unit": "milliseconds"
+      },
+      "throttle_avg": {
+        "kind": "metric",
+        "metric": "vercel.function_invocation.cpu_throttle_percent",
+        "aggregation": "avg",
+        "unit": "percent"
+      },
+      "errorRate": {
+        "kind": "formula",
+        "dependsOn": [
+          "errors",
+          "total"
+        ]
+      }
+    },
+    "effectiveTimeRange": {
+      "start": "2026-11-01T00:00:00.000Z",
+      "end": "2026-12-01T00:00:00.000Z"
+    }
+  }
+}
