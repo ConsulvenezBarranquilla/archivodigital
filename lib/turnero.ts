@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { Redis } from "@upstash/redis";
+import { eventoCambioEstadoTurnero, eventoCreacionTurnero, eventoDispositivoTurnero } from "@/lib/turnero-eventos";
 
 export type TipoVisitaTurnero = "Informaci\u00F3n" | "Tr\u00E1mite";
 export type EstadoTurno = "pendiente" | "llamado" | "en_atencion" | "atendido";
@@ -171,7 +172,7 @@ export async function crearTurno(input: Omit<TurnoAtencion, "id" | "eventId" | "
   const existente = respuesta && typeof respuesta === "object"
     ? respuesta as TurnoAtencion
     : respuestaTexto.startsWith("{") ? JSON.parse(respuestaTexto) as TurnoAtencion : turno;
-  await publicarEventoTurnero({ tipo: "actualizacion" });
+  await publicarEventoTurnero(eventoCreacionTurnero(turno.cola));
   await vaciarOutbox();
   return existente;
 }
@@ -215,7 +216,7 @@ export async function cambiarEstadoTurno(id: string, accion: "llamar" | "iniciar
     throw new Error(`Podrás volver a llamar en ${restante} segundo${restante === 1 ? "" : "s"}.`);
   }
   const turno = resultado && typeof resultado === "object" ? resultado as TurnoAtencion : JSON.parse(String(resultado)) as TurnoAtencion;
-  await publicarEventoTurnero({ tipo: "actualizacion", accion });
+  await publicarEventoTurnero(eventoCambioEstadoTurnero(accion, turno.cola));
   await vaciarOutbox();
   return turno;
 }
@@ -355,14 +356,14 @@ export async function vincularDispositivo(codigo: string) {
   await redis.set(`${DEVICE_PREFIX}:pair:${deviceId}`, { tokenHash, linkedAt: new Date().toISOString() });
   await redis.sadd(DEVICE_IDS, deviceId);
   await redis.del(codeKey, pendingKey);
-  await publicarEventoTurnero({ tipo: "dispositivo", deviceId });
+  await publicarEventoTurnero(eventoDispositivoTurnero(deviceId));
   return { deviceId };
 }
 
 export async function desvincularDispositivo(deviceId: string) {
   await redis.del(`${DEVICE_PREFIX}:pair:${deviceId}`);
   await redis.srem(DEVICE_IDS, deviceId);
-  await publicarEventoTurnero({ tipo: "dispositivo", deviceId });
+  await publicarEventoTurnero(eventoDispositivoTurnero(deviceId));
 }
 
 export async function dispositivoEstaVinculado(deviceId: string, token: string) {

@@ -2,6 +2,15 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  CoordinadorRecargasTurnero,
+  clasificarRespuestaSSE,
+  crearInvalidacionAutorizacionTurnero,
+  limpiarRecursosTurnero,
+  debeActualizarPorEventoTurnero,
+  debeActualizarPorMensajeTurnero,
+  esRespuestaNoAutorizada,
+} from "@/lib/turnero-eventos";
 
 type Turno = {
   id: string;
@@ -46,23 +55,27 @@ export default function TurnosWidget({
   const [ahora, setAhora] = useState(() => Date.now());
 
   const canalRef = useRef<BroadcastChannel | null>(null);
-  const timerCargaRef = useRef<number | null>(null);
   const solicitudRef = useRef<Promise<void> | null>(null);
+  const controladorCargaRef = useRef<AbortController | null>(null);
+  const coordinadorRef = useRef<CoordinadorRecargasTurnero | null>(null);
+  const invalidarAutorizacionRef = useRef<(() => boolean) | null>(null);
   const errorPermanenteRef = useRef(false);
 
   const cargar = useCallback(async () => {
     if (solicitudRef.current) return solicitudRef.current;
     if (errorPermanenteRef.current) return;
 
+    const controlador = new AbortController();
+    controladorCargaRef.current = controlador;
     const solicitud = (async () => {
       try {
         const response = await fetch(
           `/api/turnos${cola ? `?cola=${cola}` : ""}`,
-          { cache: "no-store" }
+          { cache: "no-store", signal: controlador.signal }
         );
 
-        if (response.status === 401 || response.status === 403) {
-          errorPermanenteRef.current = true;
+        if (esRespuestaNoAutorizada(response.status)) {
+          invalidarAutorizacionRef.current?.();
           setError(
             "La sesión no tiene permiso para consultar esta cola. Inicia sesión nuevamente."
           );
@@ -80,11 +93,14 @@ export default function TurnosWidget({
         setTurnos(data.turnos || []);
         setError("");
       } catch (cause) {
+        if (controlador.signal.aborted) return;
         setError(
           cause instanceof Error
             ? cause.message
             : "No fue posible cargar la cola."
         );
+      } finally {
+        if (controladorCargaRef.current === controlador) controladorCargaRef.current = null;
       }
     })();
 
@@ -93,41 +109,31 @@ export default function TurnosWidget({
     try {
       await solicitud;
     } finally {
-      solicitudRef.current = null;
+      if (solicitudRef.current === solicitud) solicitudRef.current = null;
     }
   }, [cola]);
 
   const programarCarga = useCallback(() => {
-    if (
-      timerCargaRef.current !== null ||
-      errorPermanenteRef.current ||
-      document.visibilityState === "hidden"
-    ) {
-      return;
-    }
-
-    timerCargaRef.current = window.setTimeout(() => {
-      timerCargaRef.current = null;
-      void cargar();
-    }, 100);
-  }, [cargar]);
+    if (errorPermanenteRef.current || document.visibilityState === "hidden") return;
+    coordinadorRef.current?.solicitar();
+  }, []);
 
   useEffect(() => {
     let cancelado = false;
     let controlador: AbortController | null = null;
     let reintento: number | null = null;
+    let resolverReintento: (() => void) | null = null;
     let reloj: number | null = null;
-    let inicial: number | null = null;
+    let cargaInicialResuelta = false;
+    let generacionActividad = 0;
 
     const cancelarTemporizadores = () => {
       if (reintento !== null) {
         window.clearTimeout(reintento);
         reintento = null;
-      }
-
-      if (inicial !== null) {
-        window.clearTimeout(inicial);
-        inicial = null;
+        const resolver = resolverReintento;
+        resolverReintento = null;
+        resolver?.();
       }
 
       if (reloj !== null) {
@@ -135,16 +141,40 @@ export default function TurnosWidget({
         reloj = null;
       }
 
-      if (timerCargaRef.current !== null) {
-        window.clearTimeout(timerCargaRef.current);
-        timerCargaRef.current = null;
-      }
+    };
+
+    const crearCoordinador = () => {
+      const coordinador = new CoordinadorRecargasTurnero(
+        () => cargar(),
+        (callback, delay) => window.setTimeout(callback, delay),
+        (timer) => window.clearTimeout(timer as number),
+      );
+      coordinadorRef.current = coordinador;
+      return coordinador;
     };
 
     const detenerConexion = () => {
       controlador?.abort();
       controlador = null;
     };
+
+    const recursos = {
+      abortarSSE: detenerConexion,
+      abortarGET: () => controladorCargaRef.current?.abort(),
+      limpiarTemporizadores: cancelarTemporizadores,
+      detenerRecargas: () => {
+        coordinadorRef.current?.detener();
+        solicitudRef.current = null;
+      },
+    };
+    const limpiarRecursos = () => limpiarRecursosTurnero(recursos);
+
+    const invalidarAutorizacion = crearInvalidacionAutorizacionTurnero({
+      marcarNoAutorizado: () => { errorPermanenteRef.current = true; },
+      invalidarCiclo: () => { generacionActividad++; },
+      ...recursos,
+    });
+    invalidarAutorizacionRef.current = invalidarAutorizacion;
 
     const iniciarReloj = () => {
       if (reloj !== null) return;
@@ -158,17 +188,20 @@ export default function TurnosWidget({
 
     const esperar = (ms: number) =>
       new Promise<void>((resolve) => {
+        resolverReintento = resolve;
         reintento = window.setTimeout(() => {
           reintento = null;
+          resolverReintento = null;
           resolve();
         }, ms);
       });
 
-    const eventos = async () => {
+    const eventos = async (version: number) => {
       let demoraMs = 1000;
 
       while (
         !cancelado &&
+        version === generacionActividad &&
         document.visibilityState === "visible" &&
         !errorPermanenteRef.current
       ) {
@@ -184,11 +217,12 @@ export default function TurnosWidget({
             signal: nuevoControlador.signal,
           });
 
-          if (
-            response.status === 401 ||
-            response.status === 403
-          ) {
-            errorPermanenteRef.current = true;
+          const esStreamValido = Boolean(
+            response.body && response.headers.get("content-type")?.toLowerCase().includes("text/event-stream")
+          );
+          const estadoSSE = clasificarRespuestaSSE(response.status, esStreamValido);
+          if (estadoSSE === "autorizacion") {
+            invalidarAutorizacion();
 
             setError(
               "La sesión no tiene permiso para recibir actualizaciones del turnero. Inicia sesión nuevamente."
@@ -197,10 +231,20 @@ export default function TurnosWidget({
             break;
           }
 
-          if (!response.ok || !response.body) {
+          if (estadoSSE !== "conectado" || !response.body) {
             throw new Error(
               "No fue posible recibir actualizaciones del turnero."
             );
+          }
+
+          const coordinador = coordinadorRef.current ?? crearCoordinador();
+          // A valid SSE response and body are the synchronization point. This
+          // first read also serves as the initial load; later connections resync.
+          await coordinador.ejecutarAhora();
+          cargaInicialResuelta = true;
+          if (errorPermanenteRef.current || cancelado || version !== generacionActividad || nuevoControlador.signal.aborted) {
+            nuevoControlador.abort();
+            break;
           }
 
           const reader = response.body.getReader();
@@ -211,6 +255,7 @@ export default function TurnosWidget({
           try {
             while (
               !cancelado &&
+              version === generacionActividad &&
               document.visibilityState === "visible"
             ) {
               const { value, done } = await reader.read();
@@ -224,15 +269,12 @@ export default function TurnosWidget({
               const bloques = buffer.split(/\r?\n\r?\n/);
               buffer = bloques.pop() ?? "";
 
-              const hayEventos = bloques.some((bloque) =>
-                bloque
-                  .split(/\r?\n/)
-                  .some((linea) => linea.startsWith("data:"))
-              );
-
-              if (hayEventos) {
+              for (const bloque of bloques) {
+                const lineasData = bloque.split(/\r?\n/).filter((linea) => linea.startsWith("data:"));
+                if (!lineasData.length) continue;
                 demoraMs = 1000;
-                programarCarga();
+                const contenido = lineasData.map((linea) => linea.slice(5).trimStart()).join("\n");
+                if (debeActualizarPorEventoTurnero(contenido, cola)) programarCarga();
               }
             }
           } finally {
@@ -251,6 +293,7 @@ export default function TurnosWidget({
 
           if (
             !cancelado &&
+            version === generacionActividad &&
             document.visibilityState === "visible" &&
             !nuevoControlador.signal.aborted
           ) {
@@ -259,6 +302,10 @@ export default function TurnosWidget({
             );
           }
         } catch (cause) {
+          if (!cargaInicialResuelta && !errorPermanenteRef.current && !cancelado && document.visibilityState === "visible") {
+            cargaInicialResuelta = true;
+            await coordinadorRef.current?.ejecutarAhora();
+          }
           if (
             !cancelado &&
             document.visibilityState === "visible" &&
@@ -279,6 +326,7 @@ export default function TurnosWidget({
 
         if (
           !cancelado &&
+          version === generacionActividad &&
           document.visibilityState === "visible" &&
           !errorPermanenteRef.current
         ) {
@@ -299,20 +347,20 @@ export default function TurnosWidget({
 
       cancelarTemporizadores();
       detenerConexion();
+      generacionActividad++;
+      coordinadorRef.current?.detener();
+      coordinadorRef.current = crearCoordinador();
+      cargaInicialResuelta = false;
 
       iniciarReloj();
 
-      inicial = window.setTimeout(() => {
-        inicial = null;
-        void cargar();
-      }, 0);
-
-      void eventos();
+      void eventos(generacionActividad);
     };
 
     const suspenderActividad = () => {
-      cancelarTemporizadores();
-      detenerConexion();
+      generacionActividad++;
+      limpiarRecursos();
+      coordinadorRef.current = null;
     };
 
     const manejarVisibilidad = () => {
@@ -328,12 +376,8 @@ export default function TurnosWidget({
         "consulnet-turnero"
       );
 
-      canalRef.current.onmessage = (
-        event: MessageEvent<{ tipo?: string }>
-      ) => {
-        if (event.data?.tipo === "cola-actualizada") {
-          programarCarga();
-        }
+      canalRef.current.onmessage = (event: MessageEvent<unknown>) => {
+        if (debeActualizarPorMensajeTurnero(event.data, cola)) programarCarga();
       };
     }
 
@@ -353,11 +397,12 @@ export default function TurnosWidget({
       );
 
       suspenderActividad();
+      invalidarAutorizacionRef.current = null;
 
       canalRef.current?.close();
       canalRef.current = null;
     };
-  }, [cargar, programarCarga]);
+  }, [cargar, cola, programarCarga]);
 
   async function actuar(
     turno: Turno,
@@ -402,6 +447,7 @@ export default function TurnosWidget({
 
       canalRef.current?.postMessage({
         tipo: "cola-actualizada",
+        cola: data.turno?.cola ?? turno.cola,
       });
 
       if (data.turno?.estado === "atendido") {

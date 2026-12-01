@@ -11,6 +11,7 @@ import {
   } from "@/lib/googleSheets";
 import { obtenerDocumentos } from "@/lib/reportesEntregados/reportesService";
 import { obtenerSeguimientoDocumentalTramite } from "@/lib/progresoTramite";
+import { indexarDetallesTramites } from "@/lib/detalleCajaIndex";
 
 export async function GET(
   req: NextRequest
@@ -49,6 +50,9 @@ export async function GET(
 
 const detalleRows =
   detalleResponse.data.values || [];
+
+const detallesPorRecibo =
+  indexarDetallesTramites(detalleRows.slice(1));
 
 const documentosSeguimiento = ([
   "PASAPORTES", "VISA", "APOSTILLA", "FE_VIDA", "CARTA_SOLTERIA",
@@ -97,13 +101,7 @@ const tramites =
         row[1];
 
       const actuaciones =
-        detalleRows
-          .slice(1)
-          .filter(
-            (d) =>
-              d[0] ===
-              correlativo
-          )
+        (detallesPorRecibo.get(correlativo) || [])
           .map((d) => ({
   codigo: d[1],
   actuacion: d[2],

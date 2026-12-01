@@ -14,6 +14,7 @@ import {
 } from "@/lib/googleSheets";
 
 import { exigirPermiso } from "@/lib/autorizacion";
+import { indexarDetallesPendientes } from "@/lib/detalleCajaIndex";
 
 // ======================================================
 // Obtener año de una fecha
@@ -209,6 +210,9 @@ export async function GET(
     const filasGestion =
       gestion.slice(1);
 
+    const detallesPorRecibo =
+      indexarDetallesPendientes(filasDetalle);
+
     // ==================================================
     // Índice de actuaciones ya procesadas
     // ==================================================
@@ -318,9 +322,8 @@ export async function GET(
           .toString()
           .trim();
 
-      const detallesRecibo = filasDetalle
-        .map((fila, indice) => ({ fila, filaDetalle: indice + 2 }))
-        .filter(({ fila }) => String(fila[0] || "").trim() === correlativo);
+      const detallesRecibo =
+        detallesPorRecibo.get(correlativo) || [];
 
       // ================================================
       // Titulares especiales
