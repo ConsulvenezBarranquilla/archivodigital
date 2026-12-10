@@ -1,10 +1,95 @@
 import crypto from "node:crypto";
+import { performance } from "node:perf_hooks";
 import { Redis } from "@upstash/redis";
 import { eventoCambioEstadoTurnero, eventoCreacionTurnero, eventoDispositivoTurnero } from "@/lib/turnero-eventos";
 
 export type TipoVisitaTurnero = "Informaci\u00F3n" | "Tr\u00E1mite";
 export type EstadoTurno = "pendiente" | "llamado" | "en_atencion" | "atendido";
 export type ColaTurno = "visitas" | "analistas";
+
+export type MedicionSseTurnero = {
+  categoria: "redis" | "json_parse" | "transformacion";
+  operacion: string;
+  estado: "iniciada" | "completada" | "fallida";
+  duracionOperacionMs?: number;
+};
+
+export type ObservadorSseTurnero = (medicion: MedicionSseTurnero) => void;
+
+function registrarMedicionSse(
+  observador: ObservadorSseTurnero | undefined,
+  medicion: MedicionSseTurnero
+) {
+  try {
+    observador?.(medicion);
+  } catch {
+    // La instrumentación no debe cambiar la operación del Turnero.
+  }
+}
+
+function medirRedisSse<T>(
+  observador: ObservadorSseTurnero | undefined,
+  operacion: string,
+  ejecutar: () => Promise<T>
+): Promise<T> {
+  if (!observador) return ejecutar();
+  const inicio = performance.now();
+  registrarMedicionSse(observador, { categoria: "redis", operacion, estado: "iniciada" });
+  const registrarConclusion = (estado: "completada" | "fallida") => {
+    registrarMedicionSse(observador, {
+      categoria: "redis",
+      operacion,
+      estado,
+      duracionOperacionMs: performance.now() - inicio,
+    });
+  };
+  let promesa: Promise<T>;
+  try {
+    promesa = ejecutar();
+  } catch (error) {
+    registrarConclusion("fallida");
+    throw error;
+  }
+  return promesa.then(
+    (resultado) => {
+      registrarConclusion("completada");
+      return resultado;
+    },
+    (error) => {
+      registrarConclusion("fallida");
+      throw error;
+    }
+  );
+}
+
+function medirSse<T>(
+  observador: ObservadorSseTurnero | undefined,
+  categoria: "json_parse" | "transformacion",
+  operacion: string,
+  ejecutar: () => T
+): T {
+  if (!observador) return ejecutar();
+  const inicio = performance.now();
+  registrarMedicionSse(observador, { categoria, operacion, estado: "iniciada" });
+  try {
+    const resultado = ejecutar();
+    registrarMedicionSse(observador, {
+      categoria,
+      operacion,
+      estado: "completada",
+      duracionOperacionMs: performance.now() - inicio,
+    });
+    return resultado;
+  } catch (error) {
+    registrarMedicionSse(observador, {
+      categoria,
+      operacion,
+      estado: "fallida",
+      duracionOperacionMs: performance.now() - inicio,
+    });
+    throw error;
+  }
+}
 
 export interface TurnoAtencion {
   id: string;
@@ -269,26 +354,36 @@ export async function cerrarTurnosAnalistaNoAtendidos() {
 
 export interface LlamadoPublico { id: string; nombre: string; tipo: "analista" | "caja" | "recepcion"; caja: string; actualizadoEl: string; }
 
-export async function obtenerLlamadosPublicos(): Promise<LlamadoPublico[]> {
-  const items = await redis.lrange(claveLlamadosPublicos(), 0, 19) as unknown as string[];
+export async function obtenerLlamadosPublicos(
+  observador?: ObservadorSseTurnero
+): Promise<LlamadoPublico[]> {
+  const leerItems = () => redis.lrange(claveLlamadosPublicos(), 0, 19) as unknown as Promise<string[]>;
+  const items = await (observador
+    ? medirRedisSse(observador, "public_calls_lrange", leerItems)
+    : leerItems());
   const llamados = (items || []).flatMap((raw) => {
     try {
-      const item = JSON.parse(String(raw).replace(/^CALL:/, "")) as Record<string, unknown>;
-      if (!item.id || !item.nombre) return [];
-      const nombreNormalizado = String(item.nombre)
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .trim()
-        .toUpperCase();
-      return [{
-        id: String(item.id),
-        nombre: String(item.nombre),
-        tipo: item.tipo === "analista" || item.tipo === "recepcion" ? item.tipo : "caja",
-        caja: item.tipo === "caja" ? String(item.caja || "") : "",
-        actualizadoEl: String(item.actualizadoEl || ""),
-        personaKey: typeof item.personaKey === "string" ? item.personaKey : "",
-        nombreNormalizado,
-      }];
+      const item = medirSse(observador, "json_parse", "public_call_payload", () =>
+        JSON.parse(String(raw).replace(/^CALL:/, "")) as Record<string, unknown>
+      );
+      const llamado = medirSse(observador, "transformacion", "public_call_normalization", () => {
+        if (!item.id || !item.nombre) return null;
+        const nombreNormalizado = String(item.nombre)
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .trim()
+          .toUpperCase();
+        return {
+          id: String(item.id),
+          nombre: String(item.nombre),
+          tipo: item.tipo === "analista" || item.tipo === "recepcion" ? item.tipo : "caja",
+          caja: item.tipo === "caja" ? String(item.caja || "") : "",
+          actualizadoEl: String(item.actualizadoEl || ""),
+          personaKey: typeof item.personaKey === "string" ? item.personaKey : "",
+          nombreNormalizado,
+        };
+      });
+      return llamado ? [llamado] : [];
     } catch {
       return [];
     }
@@ -296,21 +391,23 @@ export async function obtenerLlamadosPublicos(): Promise<LlamadoPublico[]> {
 
   // Redis guarda los llamados más recientes al principio (LPUSH).
   // Se conserva únicamente el primero de cada persona, que es su llamado más reciente.
-  const personasVistas = new Set<string>();
-  const unicos = llamados.filter((llamado) => {
-    const clavePersona = llamado.personaKey || `nombre:${llamado.nombreNormalizado}`;
-    if (personasVistas.has(clavePersona)) return false;
-    personasVistas.add(clavePersona);
-    return true;
-  });
+  return medirSse(observador, "transformacion", "public_call_projection", () => {
+    const personasVistas = new Set<string>();
+    const unicos = llamados.filter((llamado) => {
+      const clavePersona = llamado.personaKey || `nombre:${llamado.nombreNormalizado}`;
+      if (personasVistas.has(clavePersona)) return false;
+      personasVistas.add(clavePersona);
+      return true;
+    });
 
-  return unicos.slice(0, 4).map((llamado) => ({
-    id: llamado.id,
-    nombre: llamado.nombre,
-    tipo: llamado.tipo,
-    caja: llamado.caja,
-    actualizadoEl: llamado.actualizadoEl,
-  }));
+    return unicos.slice(0, 4).map((llamado) => ({
+      id: llamado.id,
+      nombre: llamado.nombre,
+      tipo: llamado.tipo,
+      caja: llamado.caja,
+      actualizadoEl: llamado.actualizadoEl,
+    }));
+  });
 }
 
 const DEVICE_PREFIX = `${PREFIX}:device`;
@@ -318,18 +415,30 @@ const DEVICE_IDS = `${DEVICE_PREFIX}:linked`;
 const CODE_TTL_SECONDS = 600;
 const hashDeviceToken = (token: string) => sha(token);
 
-export async function solicitarVinculacionDispositivo(deviceId: string, token: string) {
-  const pair = await redis.get<{ tokenHash: string; linkedAt: string }>(`${DEVICE_PREFIX}:pair:${deviceId}`);
+export async function solicitarVinculacionDispositivo(
+  deviceId: string,
+  token: string,
+  observador?: ObservadorSseTurnero
+) {
+  const pair = await medirRedisSse(observador, "device_pair_get", () =>
+    redis.get<{ tokenHash: string; linkedAt: string }>(`${DEVICE_PREFIX}:pair:${deviceId}`)
+  );
   if (pair) return { vinculado: pair.tokenHash === hashDeviceToken(token), codigo: "" };
   const pendingKey = `${DEVICE_PREFIX}:pending:${deviceId}`;
-  const pending = await redis.get<{ tokenHash: string; codigo: string }>(pendingKey);
+  const pending = await medirRedisSse(observador, "device_pending_get", () =>
+    redis.get<{ tokenHash: string; codigo: string }>(pendingKey)
+  );
   if (pending && pending.tokenHash === hashDeviceToken(token)) return { vinculado: false, codigo: pending.codigo };
   for (let intento = 0; intento < 8; intento++) {
     const codigo = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
     const codeKey = `${DEVICE_PREFIX}:code:${codigo}`;
-    const reservado = await redis.set(codeKey, `${deviceId}:${hashDeviceToken(token)}`, { nx: true, ex: CODE_TTL_SECONDS });
+    const reservado = await medirRedisSse(observador, "device_code_set", () =>
+      redis.set(codeKey, `${deviceId}:${hashDeviceToken(token)}`, { nx: true, ex: CODE_TTL_SECONDS })
+    );
     if (reservado) {
-      await redis.set(pendingKey, { tokenHash: hashDeviceToken(token), codigo }, { ex: CODE_TTL_SECONDS });
+      await medirRedisSse(observador, "device_pending_set", () =>
+        redis.set(pendingKey, { tokenHash: hashDeviceToken(token), codigo }, { ex: CODE_TTL_SECONDS })
+      );
       return { vinculado: false, codigo };
     }
   }

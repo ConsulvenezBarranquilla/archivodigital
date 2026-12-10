@@ -1,18 +1,55 @@
 
 import { NextRequest, NextResponse } from "next/server";
+import { performance } from "node:perf_hooks";
 import {
   CANAL_EVENTOS_TURNERO,
   obtenerLlamadosPublicos,
   solicitarVinculacionDispositivo,
+  type MedicionSseTurnero,
 } from "@/lib/turnero";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 const DURACION_STREAM_MS = 240_000;
+const LIMITE_ESPERA_LIMPIEZA_MS = 1_000;
+
+type MotivoCierreSse = "timeout" | "cancelacion_cliente" | "eof" | "error" | "desvinculacion";
+type EstadoMedicion = "iniciada" | "completada" | "fallida";
+type AcumuladorOperacion = {
+  iniciadas: number;
+  completadas: number;
+  fallidas: number;
+  pendientes: number;
+  duracionCompletadasMs: number;
+  duracionFallidasMs: number;
+};
+
+function nuevoAcumuladorOperacion(): AcumuladorOperacion {
+  return { iniciadas: 0, completadas: 0, fallidas: 0, pendientes: 0, duracionCompletadasMs: 0, duracionFallidasMs: 0 };
+}
+
+function motivoCierreSse(motivo: string): MotivoCierreSse {
+  if (motivo === "limite_de_duracion") return "timeout";
+  if (motivo === "cliente_cancelado") return "cancelacion_cliente";
+  if (motivo === "upstream_eof") return "eof";
+  if (motivo === "dispositivo_desvinculado") return "desvinculacion";
+  return "error";
+}
+
+function claveEventoDiagnostico(evento: EventoTurnero) {
+  const tipo = evento.tipo === "actualizacion" || evento.tipo === "dispositivo"
+    ? evento.tipo
+    : "otro";
+  const cola = evento.cola === "visitas" || evento.cola === "analistas"
+    ? evento.cola
+    : "sin_cola";
+  return `${tipo}:${cola}`;
+}
 
 type EventoTurnero = {
   tipo?: string;
+  cola?: string;
   deviceId?: string;
   accion?: string;
 };
@@ -50,6 +87,108 @@ function respuestaSinVinculo(estado: {
 }
 
 export async function POST(request: NextRequest) {
+  const inicioHandler = performance.now();
+  let inicioStream: number | null = null;
+  let duracionHandlerMs: number | null = null;
+  const redisOperaciones: Record<string, AcumuladorOperacion> = {};
+  const parseoJson: Record<string, AcumuladorOperacion> = {};
+  const transformaciones: Record<string, AcumuladorOperacion> = {};
+  const eventosPorTipoYCola: Record<string, number> = {};
+  const llamadasObtenerLlamadosPublicos = nuevoAcumuladorOperacion();
+  const procesamientoEventos = nuevoAcumuladorOperacion();
+  const metricas = {
+    eventosRecibidos: 0,
+    eventosLlamar: 0,
+    bytesLeidos: 0,
+    bytesEncolados: 0,
+    serializacionAcumuladaMs: 0,
+    codificacionAcumuladaMs: 0,
+    erroresProcesamiento: 0,
+    erroresLimpieza: 0,
+  };
+  let resumenEmitido = false;
+  const aplicarMedicion = (
+    acumulador: AcumuladorOperacion,
+    estado: EstadoMedicion,
+    duracionOperacionMs?: number
+  ) => {
+    if (estado === "iniciada") {
+      acumulador.iniciadas++;
+      acumulador.pendientes++;
+    } else {
+      if (acumulador.pendientes > 0) acumulador.pendientes--;
+      if (estado === "completada") {
+        acumulador.completadas++;
+        acumulador.duracionCompletadasMs += duracionOperacionMs || 0;
+      } else {
+        acumulador.fallidas++;
+        acumulador.duracionFallidasMs += duracionOperacionMs || 0;
+      }
+    }
+  };
+  const observarTurnero = (medicion: MedicionSseTurnero) => {
+    if (resumenEmitido) return;
+    if (medicion.categoria === "redis") {
+      const actual = redisOperaciones[medicion.operacion] || (redisOperaciones[medicion.operacion] = nuevoAcumuladorOperacion());
+      aplicarMedicion(actual, medicion.estado, medicion.duracionOperacionMs);
+    } else if (medicion.categoria === "json_parse") {
+      const actual = parseoJson[medicion.operacion] || (parseoJson[medicion.operacion] = nuevoAcumuladorOperacion());
+      aplicarMedicion(actual, medicion.estado, medicion.duracionOperacionMs);
+    } else {
+      const actual = transformaciones[medicion.operacion] || (transformaciones[medicion.operacion] = nuevoAcumuladorOperacion());
+      aplicarMedicion(actual, medicion.estado, medicion.duracionOperacionMs);
+    }
+  };
+  const registrarResumen = (
+    motivo: MotivoCierreSse,
+    limpieza: { incompleta?: boolean; pendientes?: string[] } = {}
+  ) => {
+    if (resumenEmitido) return;
+    resumenEmitido = true;
+    try {
+      console.info("Turnero SSE diagnóstico", {
+        ruta: "publica",
+        duracionHandlerMs: duracionHandlerMs ?? performance.now() - inicioHandler,
+        duracionStreamMs: inicioStream === null ? null : performance.now() - inicioStream,
+        motivoCierre: motivo,
+        limpiezaIncompleta: limpieza.incompleta ?? false,
+        limpiezaPendiente: limpieza.pendientes ?? [],
+        eventosRecibidos: metricas.eventosRecibidos,
+        formatoClasificacionEventos: "LF_CRLF; CR_aislado_no_soportado",
+        procesamientoEventos,
+        eventosPorTipoYCola,
+        eventosLlamar: metricas.eventosLlamar,
+        llamadasObtenerLlamadosPublicos,
+        unidadTiempoRedis: "duracion_operacion_incluye_espera_red_no_cpu",
+        relacionDuraciones: "todas_las_acumuladas_son_subintervalos_de_duracionStreamMs; json_parse_y_transformacion_son_separados; serializacion_y_codificacion_secuenciales",
+        redisOperaciones,
+        parseoJsonAcumulado: parseoJson,
+        transformacionesAcumuladas: transformaciones,
+        serializacionAcumuladaMs: metricas.serializacionAcumuladaMs,
+        codificacionAcumuladaMs: metricas.codificacionAcumuladaMs,
+        bytesLeidos: metricas.bytesLeidos,
+        bytesEncolados: metricas.bytesEncolados,
+        erroresProcesamiento: metricas.erroresProcesamiento,
+        erroresLimpieza: metricas.erroresLimpieza,
+      });
+    } catch {
+      // El logging diagnóstico no debe cambiar el resultado del stream.
+    }
+  };
+
+  const obtenerLlamadosInstrumentados = async () => {
+    if (resumenEmitido) return obtenerLlamadosPublicos(observarTurnero);
+    aplicarMedicion(llamadasObtenerLlamadosPublicos, "iniciada");
+    try {
+      const resultado = await obtenerLlamadosPublicos(observarTurnero);
+      if (!resumenEmitido) aplicarMedicion(llamadasObtenerLlamadosPublicos, "completada");
+      return resultado;
+    } catch (error) {
+      if (!resumenEmitido) aplicarMedicion(llamadasObtenerLlamadosPublicos, "fallida");
+      throw error;
+    }
+  };
+
   let deviceId = "";
   let tokenDispositivo = "";
 
@@ -82,7 +221,8 @@ export async function POST(request: NextRequest) {
     const estadoInicial =
       await solicitarVinculacionDispositivo(
         deviceId,
-        tokenDispositivo
+        tokenDispositivo,
+        observarTurnero
       );
 
     if (!estadoInicial.vinculado) {
@@ -93,6 +233,8 @@ export async function POST(request: NextRequest) {
     const redisToken = process.env.KV_REST_API_TOKEN;
 
     if (!url || !redisToken) {
+      metricas.erroresProcesamiento++;
+      registrarResumen("error");
       console.error(
         "Turnero público: configuración Redis incompleta",
         {
@@ -108,11 +250,19 @@ export async function POST(request: NextRequest) {
     }
 
     if (request.signal.aborted) {
+      registrarResumen("cancelacion_cliente");
       return new Response(null, { status: 204 });
     }
 
     // Abrir la suscripción a Redis.
-    const upstream = await fetch(
+    const inicioSuscripcion = performance.now();
+    let upstream: Response;
+    const medicionSuscripcion = redisOperaciones.upstream_subscribe_open ||
+      (redisOperaciones.upstream_subscribe_open = nuevoAcumuladorOperacion());
+    aplicarMedicion(medicionSuscripcion, "iniciada");
+    let estadoSuscripcion: "completada" | "fallida" = "fallida";
+    try {
+      upstream = await fetch(
       `${url.replace(/\/$/, "")}/subscribe/${encodeURIComponent(
         CANAL_EVENTOS_TURNERO
       )}`,
@@ -125,9 +275,14 @@ export async function POST(request: NextRequest) {
         cache: "no-store",
         signal: request.signal,
       }
-    );
+      );
+      estadoSuscripcion = upstream.ok && Boolean(upstream.body) ? "completada" : "fallida";
+    } finally {
+      aplicarMedicion(medicionSuscripcion, estadoSuscripcion, performance.now() - inicioSuscripcion);
+    }
 
     if (!upstream.ok || !upstream.body) {
+      metricas.erroresProcesamiento++;
       console.warn(
         "Turnero público: suscripción Redis rechazada",
         {
@@ -135,7 +290,10 @@ export async function POST(request: NextRequest) {
         }
       );
 
-      await upstream.body?.cancel().catch(() => undefined);
+      await upstream.body?.cancel().catch(() => {
+        metricas.erroresLimpieza++;
+      });
+      registrarResumen("error");
 
       return NextResponse.json(
         { ok: false },
@@ -148,20 +306,27 @@ export async function POST(request: NextRequest) {
     const estadoActual =
       await solicitarVinculacionDispositivo(
         deviceId,
-        tokenDispositivo
+        tokenDispositivo,
+        observarTurnero
       );
 
     if (!estadoActual.vinculado) {
-      await upstream.body.cancel().catch(() => undefined);
+      await upstream.body.cancel().catch(() => {
+        metricas.erroresLimpieza++;
+      });
+      registrarResumen("desvinculacion");
 
       return respuestaSinVinculo(estadoActual);
     }
 
     const llamadosIniciales =
-      await obtenerLlamadosPublicos();
+      await obtenerLlamadosInstrumentados();
 
     if (request.signal.aborted) {
-      await upstream.body.cancel().catch(() => undefined);
+      await upstream.body.cancel().catch(() => {
+        metricas.erroresLimpieza++;
+      });
+      registrarResumen("cancelacion_cliente");
 
       return new Response(null, { status: 204 });
     }
@@ -174,6 +339,7 @@ export async function POST(request: NextRequest) {
     let dispositivoVinculado = true;
     let limiteStream: ReturnType<typeof setTimeout> | null =
       null;
+    let lecturaEnCurso: Promise<ReadableStreamReadResult<Uint8Array>> | null = null;
 
     let buffer = "";
 
@@ -182,9 +348,28 @@ export async function POST(request: NextRequest) {
       | null = null;
 
     let cierreEnCurso: Promise<void> | null = null;
+    let intentoLiberarReader = false;
+
+    const liberarReader = () => {
+      if (intentoLiberarReader) return;
+      intentoLiberarReader = true;
+      try {
+        reader.releaseLock();
+      } catch {
+        if (!resumenEmitido) metricas.erroresLimpieza++;
+      }
+    };
+
+    const registrarErrorLimpieza = (error: unknown, errorLectura?: { error: unknown }) => {
+      if (errorLectura && Object.is(error, errorLectura.error)) return;
+      if (!resumenEmitido) metricas.erroresLimpieza++;
+    };
+
+    inicioStream = performance.now();
 
     const cerrarStream = (
-      motivo: string
+      motivo: string,
+      errorLectura?: { error: unknown }
     ): Promise<void> => {
       if (cierreEnCurso) {
         return cierreEnCurso;
@@ -198,22 +383,63 @@ export async function POST(request: NextRequest) {
           limiteStream = null;
         }
 
-        console.info(
-          "Turnero público: stream finalizado",
-          { motivo }
-        );
-
         try {
           controllerRef?.close();
         } catch {
+          metricas.erroresLimpieza++;
           // El cliente ya pudo cerrar la conexión.
         }
 
+        const lecturaPendiente = lecturaEnCurso;
+        let cancelacionTerminada = false;
+        let lecturaTerminada = !lecturaPendiente;
+        let cancelacion: Promise<void>;
         try {
-          await reader.cancel();
-        } catch {
-          // Redis pudo cerrar antes la conexión.
+          cancelacion = Promise.resolve(reader.cancel()).then(
+            () => { cancelacionTerminada = true; },
+            (error) => {
+              cancelacionTerminada = true;
+              registrarErrorLimpieza(error, errorLectura);
+            }
+          );
+        } catch (error) {
+          cancelacionTerminada = true;
+          registrarErrorLimpieza(error, errorLectura);
+          cancelacion = Promise.resolve();
         }
+        const lectura = lecturaPendiente
+          ? lecturaPendiente.then(
+              () => { lecturaTerminada = true; },
+              (error) => {
+                lecturaTerminada = true;
+                // El rechazo de read posterior al inicio del cierre suele derivarse
+                // de cancel(); el error original de lectura ya se cuenta en su catch.
+                if (!cerrado) registrarErrorLimpieza(error, errorLectura);
+              }
+            )
+          : Promise.resolve();
+        const limpieza = Promise.all([cancelacion, lectura]).then(() => {
+          liberarReader();
+        });
+        let temporizador: ReturnType<typeof setTimeout> | undefined;
+        const limite = new Promise<"limite">((resolve) => {
+          temporizador = setTimeout(() => resolve("limite"), LIMITE_ESPERA_LIMPIEZA_MS);
+        });
+        const resultado = await Promise.race([limpieza.then(() => "completa" as const), limite]);
+        if (temporizador !== undefined) clearTimeout(temporizador);
+        if (resultado === "completa") {
+          registrarResumen(motivoCierreSse(motivo));
+          return;
+        }
+        registrarResumen(motivoCierreSse(motivo), {
+          incompleta: true,
+          pendientes: [
+            ...(!cancelacionTerminada ? ["cancelacion_upstream"] : []),
+            ...(!lecturaTerminada ? ["lectura_upstream"] : []),
+          ],
+        });
+        // La limpieza sigue observada y podrá liberar el reader si termina más tarde.
+        void limpieza.catch(() => undefined);
       })();
 
       return cierreEnCurso;
@@ -227,12 +453,26 @@ export async function POST(request: NextRequest) {
           if (cerrado) return;
 
           try {
-            controller.enqueue(
-              encoder.encode(
-                `data: ${JSON.stringify(data)}\n\n`
-              )
-            );
+            const inicioSerializacion = performance.now();
+            let serializado: string | undefined;
+            try {
+              serializado = JSON.stringify(data);
+            } finally {
+              metricas.serializacionAcumuladaMs += performance.now() - inicioSerializacion;
+            }
+
+            const inicioCodificacion = performance.now();
+            let bytes: Uint8Array;
+            try {
+              bytes = encoder.encode(`data: ${serializado}\n\n`);
+            } finally {
+              metricas.codificacionAcumuladaMs += performance.now() - inicioCodificacion;
+            }
+
+            controller.enqueue(bytes);
+            metricas.bytesEncolados += bytes.byteLength;
           } catch {
+            metricas.erroresProcesamiento++;
             void cerrarStream("error_envio");
           }
         };
@@ -251,7 +491,8 @@ export async function POST(request: NextRequest) {
             const estado =
               await solicitarVinculacionDispositivo(
                 deviceId,
-                tokenDispositivo
+                tokenDispositivo,
+                observarTurnero
               );
 
             if (cerrado) return;
@@ -273,7 +514,7 @@ export async function POST(request: NextRequest) {
             }
 
             const llamados =
-              await obtenerLlamadosPublicos();
+              await obtenerLlamadosInstrumentados();
 
             if (cerrado) return;
 
@@ -294,7 +535,7 @@ export async function POST(request: NextRequest) {
             dispositivoVinculado
           ) {
             const llamados =
-              await obtenerLlamadosPublicos();
+              await obtenerLlamadosInstrumentados();
 
             if (cerrado) return;
 
@@ -307,6 +548,7 @@ export async function POST(request: NextRequest) {
 
         const procesarLinea = async (linea: string) => {
           if (!linea.startsWith("data:")) return;
+          metricas.eventosRecibidos++;
 
           const contenido = extraerMensajeRedis(
             linea.slice(5).trimStart()
@@ -316,18 +558,33 @@ export async function POST(request: NextRequest) {
 
           let evento: EventoTurnero;
 
+          const inicioParseo = performance.now();
+          const acumuladorParseo = parseoJson.redis_event || (parseoJson.redis_event = nuevoAcumuladorOperacion());
+          aplicarMedicion(acumuladorParseo, "iniciada");
           try {
             evento = JSON.parse(
               contenido
             ) as EventoTurnero;
           } catch {
+            aplicarMedicion(acumuladorParseo, "fallida", performance.now() - inicioParseo);
+            metricas.erroresProcesamiento++;
             // Ignorar mensajes Redis que no sean JSON válido.
             return;
           }
+          aplicarMedicion(acumuladorParseo, "completada", performance.now() - inicioParseo);
+          const claveEvento = claveEventoDiagnostico(evento);
+          eventosPorTipoYCola[claveEvento] = (eventosPorTipoYCola[claveEvento] || 0) + 1;
+          if (evento.tipo === "actualizacion" && evento.accion === "llamar") {
+            metricas.eventosLlamar++;
+          }
 
           try {
+            aplicarMedicion(procesamientoEventos, "iniciada");
             await procesarEvento(evento);
+            if (!resumenEmitido) aplicarMedicion(procesamientoEventos, "completada");
           } catch (error) {
+            metricas.erroresProcesamiento++;
+            if (!resumenEmitido) aplicarMedicion(procesamientoEventos, "fallida");
             console.warn(
               "Turnero público: error procesando evento",
               {
@@ -343,17 +600,29 @@ export async function POST(request: NextRequest) {
         const leer = async () => {
           try {
             while (!cerrado) {
-              const { value, done } = await reader.read();
+              const lectura = reader.read();
+              lecturaEnCurso = lectura;
+              let resultado: ReadableStreamReadResult<Uint8Array>;
+              try {
+                resultado = await lectura;
+              } finally {
+                if (lecturaEnCurso === lectura) lecturaEnCurso = null;
+              }
+              const { value, done } = resultado;
 
               if (done) {
                 await cerrarStream("upstream_eof");
                 break;
               }
 
+              metricas.bytesLeidos += value.byteLength;
+
               buffer += decoder.decode(value, {
                 stream: true,
               });
 
+              // Mantener el parser funcional actual: admite LF y CRLF; CR aislado
+              // no se reconoce para no alterar el tratamiento existente del stream.
               const lineas = buffer.split(/\r?\n/);
 
               buffer = lineas.pop() ?? "";
@@ -365,6 +634,7 @@ export async function POST(request: NextRequest) {
               }
             }
           } catch (error) {
+            if (!request.signal.aborted && !cerrado) metricas.erroresProcesamiento++;
             if (!request.signal.aborted && !cerrado) {
               console.warn(
                 "Turnero público: error leyendo stream",
@@ -378,9 +648,8 @@ export async function POST(request: NextRequest) {
             }
 
             await cerrarStream(
-              request.signal.aborted
-                ? "cliente_cancelado"
-                : "error_lectura"
+              request.signal.aborted ? "cliente_cancelado" : "error_lectura",
+              { error }
             );
           } finally {
             if (limiteStream !== null) {
@@ -388,11 +657,6 @@ export async function POST(request: NextRequest) {
               limiteStream = null;
             }
 
-            try {
-              reader.releaseLock();
-            } catch {
-              // El lector pudo quedar liberado por cancelación.
-            }
           }
         };
 
@@ -433,7 +697,7 @@ export async function POST(request: NextRequest) {
       void cerrarStream("cliente_cancelado");
     }
 
-    return new Response(stream, {
+    const response = new Response(stream, {
       headers: {
         "Content-Type": "text/event-stream; charset=utf-8",
         "Cache-Control": "no-cache, no-transform",
@@ -441,7 +705,12 @@ export async function POST(request: NextRequest) {
         "X-Accel-Buffering": "no",
       },
     });
+    duracionHandlerMs = performance.now() - inicioHandler;
+    return response;
   } catch (error) {
+    const cancelado = request.signal.aborted;
+    if (!cancelado) metricas.erroresProcesamiento++;
+    registrarResumen(cancelado ? "cancelacion_cliente" : "error");
     console.warn(
       "Turnero público: no fue posible iniciar el stream",
       {

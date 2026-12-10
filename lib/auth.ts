@@ -1,4 +1,5 @@
 import crypto from "crypto";
+import { performance } from "node:perf_hooks";
 
 import { cookies } from "next/headers";
 
@@ -13,6 +14,53 @@ const COOKIE_NAME =
     : "registro-session";
 
 const SESSION_DURATION_SECONDS = 30 * 60;
+
+type EstadoRedisSse = "iniciada" | "completada" | "fallida";
+type ObservadorRedisSse = (
+  operacion: "session_get" | "session_renew",
+  estado: EstadoRedisSse,
+  duracionOperacionMs?: number
+) => void;
+
+function notificarRedisSse(
+  observador: ObservadorRedisSse,
+  operacion: "session_get" | "session_renew",
+  estado: EstadoRedisSse,
+  duracionOperacionMs?: number
+) {
+  try {
+    observador(operacion, estado, duracionOperacionMs);
+  } catch {
+    // La instrumentación no debe afectar la autenticación.
+  }
+}
+
+function medirRedisSse<T>(
+  operacion: "session_get" | "session_renew",
+  observador: ObservadorRedisSse | undefined,
+  ejecutar: () => Promise<T>,
+): Promise<T> {
+  if (!observador) return ejecutar();
+  const inicio = performance.now();
+  notificarRedisSse(observador, operacion, "iniciada");
+  let promesa: Promise<T>;
+  try {
+    promesa = ejecutar();
+  } catch (error) {
+    notificarRedisSse(observador, operacion, "fallida", performance.now() - inicio);
+    throw error;
+  }
+  return promesa.then(
+    (resultado) => {
+      notificarRedisSse(observador, operacion, "completada", performance.now() - inicio);
+      return resultado;
+    },
+    (error) => {
+      notificarRedisSse(observador, operacion, "fallida", performance.now() - inicio);
+      throw error;
+    }
+  );
+}
 
 const redisUrl =
   process.env.KV_REST_API_URL;
@@ -306,7 +354,8 @@ function descifrarSesion(
 
 async function registrarSesionActiva(
 
-  usuario: UsuarioSesion
+  usuario: UsuarioSesion,
+  observador?: ObservadorRedisSse
 
 ): Promise<boolean> {
 
@@ -418,7 +467,7 @@ async function registrarSesionActiva(
 
   const resultado =
 
-    await redis.eval(
+    await medirRedisSse("session_renew", observador, () => redis.eval(
 
       script,
 
@@ -434,7 +483,7 @@ async function registrarSesionActiva(
 
       ]
 
-    );
+    ));
 
   return Number(resultado) === 1;
 
@@ -444,7 +493,8 @@ async function validarSesionActiva(
 
   usuario: string,
 
-  sessionId: string
+  sessionId: string,
+  observador?: ObservadorRedisSse
 
 ): Promise<boolean> {
 
@@ -458,11 +508,11 @@ async function validarSesionActiva(
 
   const activa =
 
-    await redis.get<{
+    await medirRedisSse("session_get", observador, () => redis.get<{
 
       sessionId?: string;
 
-    }>(clave);
+    }>(clave));
 
   if (!activa) {
 
@@ -482,7 +532,8 @@ async function validarSesionActiva(
 
 export async function crearSesion(
 
-  usuario: UsuarioSesion
+  usuario: UsuarioSesion,
+  observador?: ObservadorRedisSse
 
 ): Promise<boolean> {
 
@@ -520,13 +571,13 @@ export async function crearSesion(
 
   const sesionRegistrada =
 
-    await registrarSesionActiva({
-
-      ...usuario,
-
-      sessionId,
-
-    });
+    await registrarSesionActiva(
+      {
+        ...usuario,
+        sessionId,
+      },
+      observador
+    );
 
   if (!sesionRegistrada) {
 
@@ -568,7 +619,9 @@ export async function crearSesion(
 
 }
 
-export async function obtenerSesion(): Promise<
+export async function obtenerSesion(
+  observador?: ObservadorRedisSse
+): Promise<
 
   UsuarioSesion | null
 
@@ -616,7 +669,8 @@ export async function obtenerSesion(): Promise<
 
         payload.usuario,
 
-        payload.sessionId
+        payload.sessionId,
+        observador
 
       );
 
@@ -651,9 +705,8 @@ export async function obtenerSesion(): Promise<
     };
 
     await crearSesion(
-
-      sesionActualizada
-
+      sesionActualizada,
+      observador
     );
 
     return sesionActualizada;
