@@ -1,24 +1,93 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useState,
   useRef,
 } from "react";
 
-import SistemaLayout from "@/components/layout/SistemaLayout";
+import SistemaLayout, { useContextoUsuarioSistema } from "@/components/layout/SistemaLayout";
 import { MODULOS } from "@/lib/modulos";
 import PopupTitulares from "@/components/caja/PopupTitulares";
 import TurnosWidget from "@/components/turnero/TurnosWidget";
 import { obtenerCatalogos } from "@/lib/services/Catalogos";
+import { notificarCambioSesionTurnero } from "@/lib/turnero-coordinacion";
+import type {
+  ActuacionCatalogo,
+  ActuacionSeleccionada,
+  CiudadanoCaja,
+  DatosReciboGenerado,
+  ResumenCaja,
+  TitularEspecial,
+  UsuarioCaja,
+} from "@/lib/types/caja";
+
+function esResumenCaja(value: unknown): value is ResumenCaja {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const data = value as Record<string, unknown>;
+  return data.ok === true &&
+    typeof data.recibosHoy === "number" &&
+    typeof data.usdHoy === "number" &&
+    typeof data.actuacionesHoy === "number";
+}
+
+async function obtenerResumenCaja(caja: string, signal: AbortSignal): Promise<ResumenCaja> {
+  const response = await fetch(
+    `/api/resumen-caja?caja=${encodeURIComponent(caja)}`,
+    { cache: "no-store", signal },
+  );
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+  const data: unknown = await response.json();
+  if (!esResumenCaja(data)) throw new Error("Respuesta inválida del resumen de caja.");
+  return data;
+}
+
+function esActuacionCatalogo(value: unknown): value is ActuacionCatalogo {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const data = value as Record<string, unknown>;
+  return typeof data.codigo === "string" &&
+    typeof data.actuacion === "string" &&
+    typeof data.monto === "string" &&
+    typeof data.abreviacion === "string";
+}
+
+function esCiudadanoCaja(value: unknown): value is CiudadanoCaja {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const data = value as Record<string, unknown>;
+  return data.encontrado === true &&
+    typeof data.documento === "string" &&
+    typeof data.documentoOriginal === "string" &&
+    typeof data.cedula === "string" &&
+    typeof data.pasaporte === "string" &&
+    typeof data.nombreCompleto === "string" &&
+    typeof data.nacionalidad === "string";
+}
 
 export default function CajaPage() {
-  const [usuario, setUsuario] = useState<any>(null);
+  return (
+    <SistemaLayout titulo="Caja" permiso={MODULOS.CAJA}>
+      <ContenidoCaja />
+    </SistemaLayout>
+  );
+}
+
+function ContenidoCaja() {
+  const usuarioSesion = useContextoUsuarioSistema();
+  const [cajaOverride, setCajaOverride] = useState<{ usuario: string; caja: string } | null>(null);
+  const cajaUsuarioActivo = cajaOverride?.usuario === usuarioSesion?.usuario
+    ? cajaOverride?.caja
+    : usuarioSesion?.caja;
+
+  const [errorResumen, setErrorResumen] = useState("");
+  const [errorActuaciones, setErrorActuaciones] = useState("");
+  const controladorResumenRef = useRef<AbortController | null>(null);
 
   const [documento, setDocumento] = useState("");
 
   const [ciudadano, setCiudadano] =
-    useState<any>(null);
+    useState<CiudadanoCaja | null>(null);
 
     const [
     campoEditando,
@@ -59,7 +128,7 @@ const [
 ] = useState(false);
 
   const [actuaciones, setActuaciones] =
-    useState<any[]>([]);
+    useState<ActuacionCatalogo[]>([]);
 
   const [
   busquedaActuacion,
@@ -76,7 +145,29 @@ const [
 const [
   resumenCaja,
   setResumenCaja,
-] = useState<any>(null);
+] = useState<ResumenCaja | null>(null);
+
+const cargarResumenCaja = useCallback(async (caja: string) => {
+  controladorResumenRef.current?.abort();
+  const controlador = new AbortController();
+  controladorResumenRef.current = controlador;
+
+  try {
+    const data = await obtenerResumenCaja(caja, controlador.signal);
+    if (!controlador.signal.aborted && controladorResumenRef.current === controlador) {
+      setResumenCaja(data);
+      setErrorResumen("");
+    }
+  } catch (error) {
+    if (!controlador.signal.aborted && controladorResumenRef.current === controlador) {
+      setResumenCaja(null);
+      setErrorResumen("No fue posible cargar el resumen de caja.");
+      console.error("Error cargando resumen de caja:", error);
+    }
+  } finally {
+    if (controladorResumenRef.current === controlador) controladorResumenRef.current = null;
+  }
+}, []);
 
 const [
   mostrarConfirmacion,
@@ -99,7 +190,7 @@ const [
 const [
   datosReciboGenerado,
   setDatosReciboGenerado,
-] = useState<any>(null);
+] = useState<DatosReciboGenerado | null>(null);
 
 const [
   generandoFormatoRecibo,
@@ -115,12 +206,7 @@ const [
   titularesEspeciales,
   setTitularesEspeciales,
 ] = useState<
-  {
-    tipo: "PASAPORTE" | "APOSTILLA" | "VISA";
-    titular: string;
-    pasaporte?: string;
-    mismaPersona?: boolean;
-  }[]
+  TitularEspecial[]
 >([]);
 
 const [mostrarCambioCaja, setMostrarCambioCaja] =
@@ -153,7 +239,7 @@ useEffect(() => {
 const [
   actuacionesSeleccionadas,
   setActuacionesSeleccionadas,
-] = useState<any[]>([]);
+] = useState<ActuacionSeleccionada[]>([]);
 
 const totalUSD =
   actuacionesSeleccionadas.reduce(
@@ -248,28 +334,68 @@ useEffect(() => {
 
 }, []);
   useEffect(() => {
+    if (!cajaUsuarioActivo) return;
 
-    const data = localStorage.getItem("usuarioCaja");
+    controladorResumenRef.current?.abort();
+    const controlador = new AbortController();
+    controladorResumenRef.current = controlador;
 
-    if (data) {
-        const usuarioLocal = JSON.parse(data);
-        setUsuario(usuarioLocal);
+    void obtenerResumenCaja(cajaUsuarioActivo, controlador.signal)
+      .then((data) => {
+        if (!controlador.signal.aborted && controladorResumenRef.current === controlador) {
+          setResumenCaja(data);
+          setErrorResumen("");
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controlador.signal.aborted && controladorResumenRef.current === controlador) {
+          setResumenCaja(null);
+          setErrorResumen("No fue posible cargar el resumen de caja.");
+          console.error("Error cargando resumen de caja:", error);
+        }
+      });
 
-        fetch(`/api/resumen-caja?caja=${usuarioLocal.caja}`)
-            .then(res => res.json())
-            .then(data => {
-                if (data.ok) setResumenCaja(data);
-            });
-    }
+    return () => {
+      controlador.abort();
+      if (controladorResumenRef.current === controlador) controladorResumenRef.current = null;
+    };
+  }, [usuarioSesion?.usuario, cajaUsuarioActivo]);
 
-    fetch("/api/actuaciones")
-        .then(res => res.json())
-        .then(data => {
-            if (data.ok)
-                setActuaciones(data.actuaciones);
+  useEffect(() => {
+    const controlador = new AbortController();
+
+    void (async () => {
+      try {
+        const response = await fetch("/api/actuaciones", {
+          cache: "no-store",
+          signal: controlador.signal,
         });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-}, []);
+        const value: unknown = await response.json();
+        if (!value || typeof value !== "object" || Array.isArray(value)) {
+          throw new Error("Respuesta inválida del catálogo de actuaciones.");
+        }
+        const data = value as Record<string, unknown>;
+        if (data.ok !== true || !Array.isArray(data.actuaciones) || !data.actuaciones.every(esActuacionCatalogo)) {
+          throw new Error("Respuesta inválida del catálogo de actuaciones.");
+        }
+
+        if (!controlador.signal.aborted) {
+          setActuaciones(data.actuaciones);
+          setErrorActuaciones("");
+        }
+      } catch (error) {
+        if (!controlador.signal.aborted) {
+          setActuaciones([]);
+          setErrorActuaciones("No fue posible cargar el catálogo de actuaciones.");
+          console.error("Error cargando actuaciones:", error);
+        }
+      }
+    })();
+
+    return () => controlador.abort();
+  }, []);
 
 // ======================================================
 // Cargar nacionalidades desde Catálogos
@@ -306,6 +432,12 @@ useEffect(() => {
 
 }, []);
 
+  if (!usuarioSesion) {
+    return <div>Cargando...</div>;
+  }
+
+  const usuario: UsuarioCaja = { ...usuarioSesion, caja: cajaUsuarioActivo };
+
 
   async function buscarCiudadano(documentoBuscado = documento) {
 
@@ -331,30 +463,37 @@ setObservacionesModSlae({});
     setCiudadano(null);
     setMensaje("Buscando...");
 
-    const response = await fetch(
-      `/api/detalle-ciudadano-caja?documento=${encodeURIComponent(documentoNormalizado)}`
-    );
-
-    const data = await response.json();
-
-    if (!data.encontrado) {
-      setCiudadano(null);
-      setMensaje(
-        "Ciudadano no encontrado"
+    try {
+      const response = await fetch(
+        `/api/detalle-ciudadano-caja?documento=${encodeURIComponent(documentoNormalizado)}`
       );
-      return;
-    }
+      const value: unknown = await response.json();
 
-    setCiudadano(data);
-    setMensaje("");
+      if (!response.ok) {
+        const errorData = value && typeof value === "object" && !Array.isArray(value)
+          ? value as Record<string, unknown>
+          : null;
+        throw new Error(typeof errorData?.error === "string" ? errorData.error : "No fue posible consultar al ciudadano.");
+      }
+
+      if (value && typeof value === "object" && !Array.isArray(value) && (value as Record<string, unknown>).encontrado === false) {
+        setCiudadano(null);
+        setMensaje("Ciudadano no encontrado");
+        return;
+      }
+
+      if (!esCiudadanoCaja(value)) throw new Error("Respuesta inválida al consultar al ciudadano.");
+
+      setCiudadano(value);
+      setMensaje("");
+    } catch (error) {
+      setCiudadano(null);
+      setMensaje(error instanceof Error ? error.message : "No fue posible consultar al ciudadano.");
+    }
   }
 
   async function cargarCiudadanoDesdeTurno(turno: { documento: string }) {
     await buscarCiudadano(turno.documento || "");
-  }
-
-  if (!usuario) {
-    return <div>Cargando...</div>;
   }
 
   async function guardarEdicionCiudadano() {
@@ -497,11 +636,11 @@ setObservacionesModSlae({});
 
     }
     catch (
-      error: any
+      error: unknown
     ) {
 
       setMensaje(
-        error?.message ||
+        error instanceof Error ? error.message :
         "No se pudo actualizar el ciudadano."
       );
 
@@ -519,7 +658,7 @@ setObservacionesModSlae({});
 
   function iniciarEdicionCiudadano(
     campo: string,
-    valor: any
+    valor: string | undefined
   ) {
 
     setCampoEditando(
@@ -597,15 +736,18 @@ async function cambiarCaja(nuevaCaja: number) {
             return;
         }
 
+        notificarCambioSesionTurnero("SESSION_CHANGED");
+
         const nuevoUsuario = {
             ...usuario,
             caja:
                 cajaNueva,
         };
 
-        setUsuario(
-            nuevoUsuario
-        );
+        controladorResumenRef.current?.abort();
+        setResumenCaja(null);
+        setErrorResumen("");
+        setCajaOverride({ usuario: usuario.usuario, caja: cajaNueva });
 
         localStorage.setItem(
             "usuarioCaja",
@@ -613,24 +755,6 @@ async function cambiarCaja(nuevaCaja: number) {
                 nuevoUsuario
             )
         );
-
-        const resumenResponse =
-            await fetch(
-                `/api/resumen-caja?caja=${encodeURIComponent(cajaNueva)}`
-            );
-
-        const resumenData =
-            await resumenResponse.json();
-
-        if (
-            resumenData.ok
-        ) {
-
-            setResumenCaja(
-                resumenData
-            );
-
-        }
 
         setMensaje("");
 
@@ -702,7 +826,7 @@ function cancelarCambioCaja() {
   setTitularesEspeciales([]);
 
 }
-function agregarActuacion(item: any) {
+function agregarActuacion(item: ActuacionCatalogo, id: number) {
 
   setMensajeRecibo("");
 
@@ -733,9 +857,7 @@ function agregarActuacion(item: any) {
     {
       ...item,
 
-      id:
-        Date.now() +
-        Math.random(),
+      id,
     },
 
   ]);
@@ -753,7 +875,7 @@ function eliminarActuacion(
 
   setActuacionesSeleccionadas(
   actuacionesSeleccionadas.filter(
-    (a: any) =>
+    (a) =>
       a.id !== id
   )
 );
@@ -1060,21 +1182,7 @@ async function generarPdfFormatoRecibo(
     // ACTUALIZAR RESUMEN DE CAJA
     // ====================================================
 
-    fetch(
-      `/api/resumen-caja?caja=${usuario.caja}`
-    )
-      .then((res) => res.json())
-      .then((dataResumen) => {
-
-        if (dataResumen.ok) {
-
-          setResumenCaja(
-            dataResumen
-          );
-
-        }
-
-      });
+    if (usuario.caja) void cargarResumenCaja(usuario.caja);
 
   } catch (error) {
 
@@ -1329,7 +1437,7 @@ async function generarCierreDiario() {
       url
     );
 
-  } catch (error) {
+  } catch {
 
     alert(
       "Error generando cierre"
@@ -1384,7 +1492,7 @@ async function generarCierreDiario() {
 
     </div>
 )}
-<PopupTitulares
+{mostrarPopupTitulares && ciudadano && <PopupTitulares
     abierto={mostrarPopupTitulares}
 
     ciudadano={ciudadano}
@@ -1412,7 +1520,7 @@ async function generarCierreDiario() {
         continuarAConfirmacion();
 
     }}
-/>
+/>}
 {mostrarModalSlae && (
   <div className="fixed inset-0 z-[210] flex items-center justify-center bg-black/50 p-4">
     <section role="dialog" aria-modal="true" aria-labelledby="modal-slae-titulo" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-7 shadow-2xl">
@@ -1836,11 +1944,6 @@ async function generarCierreDiario() {
   </div>
 
 )}
-    <SistemaLayout
-    titulo="Caja"
-    permiso={MODULOS.CAJA}
->
-
 <div className="space-y-8">
 
 <TurnosWidget titulo="Turnos pendientes" cola="visitas" onIniciarAtencion={cargarCiudadanoDesdeTurno} />
@@ -1869,7 +1972,7 @@ async function generarCierreDiario() {
             disabled={usuario.caja === "Caja 1"}
             className={`px-6 py-3 rounded-2xl font-bold transition
                 ${
-                    usuario.caja === 1
+                    usuario.caja === "Caja 1"
                         ? "bg-blue-700 text-white opacity-60 cursor-not-allowed"
                         : "bg-slate-200 hover:bg-blue-100"
                 }`}
@@ -2542,6 +2645,8 @@ async function generarCierreDiario() {
   }}
 >
 
+  {errorActuaciones && <p role="alert" className="mb-2 text-sm text-red-700">{errorActuaciones}</p>}
+
   <input
   type="text"
   placeholder={
@@ -2599,7 +2704,7 @@ async function generarCierreDiario() {
           <div
   key={item.codigo}
   onClick={() =>
-    agregarActuacion(item)
+    agregarActuacion(item, Date.now() + Math.random())
   }
   className="
     p-4
@@ -2842,6 +2947,7 @@ async function generarCierreDiario() {
     marginTop: "40px",
   }}
 />
+{errorResumen && <p role="alert" className="mt-4 text-sm text-red-700">{errorResumen}</p>}
 {resumenCaja && (
 
   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-6">
@@ -3024,7 +3130,6 @@ async function generarCierreDiario() {
 </div>
 </div>
 
-</SistemaLayout>
   </>
   );
 }

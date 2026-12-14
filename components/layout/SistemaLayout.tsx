@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  createContext,
   ReactNode,
+  useContext,
   useEffect,
   useState,
 } from "react";
@@ -12,6 +14,8 @@ import Header from "./Header";
 import Navigation from "@/components/layout/Navigation";
 import { tienePermiso } from "@/lib/permisos";
 import { obtenerPaginaInicio } from "@/lib/rutas";
+import { notificarCambioSesionTurnero } from "@/lib/turnero-coordinacion";
+import type { UsuarioSistema } from "@/lib/types/usuario";
 
 interface SistemaLayoutProps {
   titulo: string;
@@ -19,11 +23,10 @@ interface SistemaLayoutProps {
   children: ReactNode;
 }
 
-interface UsuarioSistema {
-  usuario: string;
-  nombre: string;
-  rol: string;
-  caja?: string;
+const ContextoUsuarioSistema = createContext<UsuarioSistema | null>(null);
+
+export function useContextoUsuarioSistema() {
+  return useContext(ContextoUsuarioSistema);
 }
 
 export default function SistemaLayout({
@@ -153,6 +156,7 @@ export default function SistemaLayout({
   }, [router, permiso]);
 
   async function cerrarSesion() {
+    notificarCambioSesionTurnero("SESSION_ENDED");
     try {
       await fetch(
         "/api/logout",
@@ -187,6 +191,7 @@ export default function SistemaLayout({
   }
 
   return (
+    <ContextoUsuarioSistema.Provider value={usuario}>
     <main
       className="
         min-h-screen
@@ -229,5 +234,6 @@ export default function SistemaLayout({
         </div>
       </div>
     </main>
+    </ContextoUsuarioSistema.Provider>
   );
 }

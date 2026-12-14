@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { obtenerSesion } from "@/lib/auth";
+import { tienePermiso } from "@/lib/permisos";
 
 import {
   sheets,
@@ -15,17 +17,61 @@ export async function GET(
 
   try {
 
+    const sesion = await obtenerSesion();
+
+    if (!sesion) {
+
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Sesión no válida o expirada.",
+        },
+        { status: 401 }
+      );
+
+    }
+
     const caja =
       req.nextUrl.searchParams.get(
         "caja"
       );
 
-    if (!caja) {
+    if (caja !== "Caja 1" && caja !== "Caja 2") {
 
-      return NextResponse.json({
-        ok: false,
-        error: "Caja requerida",
-      });
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Caja requerida o no válida.",
+        },
+        { status: 400 }
+      );
+
+    }
+
+    if (!tienePermiso(sesion.rol, "caja")) {
+
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "No tiene permiso para consultar el resumen de caja.",
+        },
+        { status: 403 }
+      );
+
+    }
+
+    if (
+      sesion.rol === "caja" &&
+      ((sesion.caja !== "Caja 1" && sesion.caja !== "Caja 2") || sesion.caja !== caja)
+    ) {
+
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "No tiene permiso para consultar esta caja.",
+        },
+        { status: 403 }
+      );
 
     }
 
@@ -96,16 +142,15 @@ export async function GET(
 
     });
 
-  } catch (error: any) {
+  } catch {
 
-    return NextResponse.json({
-
-      ok: false,
-
-      error:
-        error.message,
-
-    });
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "No fue posible obtener el resumen de caja.",
+      },
+      { status: 503 }
+    );
 
   }
 

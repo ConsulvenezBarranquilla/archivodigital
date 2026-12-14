@@ -11,6 +11,13 @@ import {
   debeActualizarPorMensajeTurnero,
   esRespuestaNoAutorizada,
 } from "@/lib/turnero-eventos";
+import { ControladorWidgetTurnero } from "@/lib/turnero-widget-coordinacion";
+import {
+  GuardiaRevalidacionSesionTurnero,
+  revalidarSesionTurnero,
+} from "@/lib/turnero-widget-coordinacion";
+import { crearCoordinadorTurnero } from "@/lib/turnero-coordinacion";
+import { useContextoUsuarioSistema } from "@/components/layout/SistemaLayout";
 
 type Turno = {
   id: string;
@@ -53,21 +60,25 @@ export default function TurnosWidget({
   const [ocupado, setOcupado] = useState("");
   const [error, setError] = useState("");
   const [ahora, setAhora] = useState(() => Date.now());
+  const contextoSesion = useContextoUsuarioSistema();
 
   const canalRef = useRef<BroadcastChannel | null>(null);
-  const solicitudRef = useRef<Promise<void> | null>(null);
+  const solicitudRef = useRef<Promise<boolean> | null>(null);
   const controladorCargaRef = useRef<AbortController | null>(null);
   const coordinadorRef = useRef<CoordinadorRecargasTurnero | null>(null);
+  const controladorPestanasRef = useRef<ControladorWidgetTurnero | null>(null);
   const invalidarAutorizacionRef = useRef<(() => boolean) | null>(null);
   const errorPermanenteRef = useRef(false);
+  const sesionPausadaRef = useRef(false);
+  const guardiaRevalidacionRef = useRef(new GuardiaRevalidacionSesionTurnero());
 
   const cargar = useCallback(async () => {
     if (solicitudRef.current) return solicitudRef.current;
-    if (errorPermanenteRef.current) return;
+    if (errorPermanenteRef.current) return false;
 
     const controlador = new AbortController();
     controladorCargaRef.current = controlador;
-    const solicitud = (async () => {
+    const solicitud = (async (): Promise<boolean> => {
       try {
         const response = await fetch(
           `/api/turnos${cola ? `?cola=${cola}` : ""}`,
@@ -79,10 +90,12 @@ export default function TurnosWidget({
           setError(
             "La sesión no tiene permiso para consultar esta cola. Inicia sesión nuevamente."
           );
-          return;
+          return false;
         }
 
         const data = await response.json();
+
+        if (controlador.signal.aborted) return false;
 
         if (!response.ok || !data.ok) {
           throw new Error(
@@ -92,13 +105,15 @@ export default function TurnosWidget({
 
         setTurnos(data.turnos || []);
         setError("");
+        return true;
       } catch (cause) {
-        if (controlador.signal.aborted) return;
+        if (controlador.signal.aborted) return false;
         setError(
           cause instanceof Error
             ? cause.message
             : "No fue posible cargar la cola."
         );
+        return false;
       } finally {
         if (controladorCargaRef.current === controlador) controladorCargaRef.current = null;
       }
@@ -107,7 +122,7 @@ export default function TurnosWidget({
     solicitudRef.current = solicitud;
 
     try {
-      await solicitud;
+      return await solicitud;
     } finally {
       if (solicitudRef.current === solicitud) solicitudRef.current = null;
     }
@@ -120,6 +135,7 @@ export default function TurnosWidget({
 
   useEffect(() => {
     let cancelado = false;
+    const guardiaRevalidacion = guardiaRevalidacionRef.current;
     let controlador: AbortController | null = null;
     let reintento: number | null = null;
     let resolverReintento: (() => void) | null = null;
@@ -145,7 +161,7 @@ export default function TurnosWidget({
 
     const crearCoordinador = () => {
       const coordinador = new CoordinadorRecargasTurnero(
-        () => cargar(),
+        async () => { await cargar(); },
         (callback, delay) => window.setTimeout(callback, delay),
         (timer) => window.clearTimeout(timer as number),
       );
@@ -156,6 +172,18 @@ export default function TurnosWidget({
     const detenerConexion = () => {
       controlador?.abort();
       controlador = null;
+    };
+
+    const detenerEventos = () => {
+      generacionActividad++;
+      detenerConexion();
+      if (reintento !== null) {
+        window.clearTimeout(reintento);
+        reintento = null;
+        const resolver = resolverReintento;
+        resolverReintento = null;
+        resolver?.();
+      }
     };
 
     const recursos = {
@@ -170,7 +198,12 @@ export default function TurnosWidget({
     const limpiarRecursos = () => limpiarRecursosTurnero(recursos);
 
     const invalidarAutorizacion = crearInvalidacionAutorizacionTurnero({
-      marcarNoAutorizado: () => { errorPermanenteRef.current = true; },
+      marcarNoAutorizado: () => {
+        errorPermanenteRef.current = true;
+        sesionPausadaRef.current = true;
+        setTurnos([]);
+        controladorPestanasRef.current?.notificarCierreSesion();
+      },
       invalidarCiclo: () => { generacionActividad++; },
       ...recursos,
     });
@@ -196,12 +229,30 @@ export default function TurnosWidget({
         }, ms);
       });
 
-    const eventos = async (version: number) => {
+    let modoEventos: "leader" | "fallback" | null = null;
+
+    const iniciarEventos = (modo: "leader" | "fallback") => {
+      if (cancelado || document.visibilityState !== "visible" || errorPermanenteRef.current) return;
+      if (modoEventos === modo) return;
+      detenerEventos();
+      modoEventos = modo;
+      cargaInicialResuelta = false;
+      void eventos(generacionActividad, modo);
+    };
+
+    const detenerModoEventos = () => {
+      if (modoEventos === null) return;
+      modoEventos = null;
+      detenerEventos();
+    };
+
+    const eventos = async (version: number, modo: "leader" | "fallback") => {
       let demoraMs = 1000;
 
       while (
         !cancelado &&
         version === generacionActividad &&
+        modoEventos === modo &&
         document.visibilityState === "visible" &&
         !errorPermanenteRef.current
       ) {
@@ -216,6 +267,16 @@ export default function TurnosWidget({
             cache: "no-store",
             signal: nuevoControlador.signal,
           });
+
+          if (
+            cancelado ||
+            version !== generacionActividad ||
+            modoEventos !== modo ||
+            nuevoControlador.signal.aborted
+          ) {
+            await response.body?.cancel().catch(() => undefined);
+            break;
+          }
 
           const esStreamValido = Boolean(
             response.body && response.headers.get("content-type")?.toLowerCase().includes("text/event-stream")
@@ -238,9 +299,13 @@ export default function TurnosWidget({
           }
 
           const coordinador = coordinadorRef.current ?? crearCoordinador();
-          // A valid SSE response and body are the synchronization point. This
-          // first read also serves as the initial load; later connections resync.
-          await coordinador.ejecutarAhora();
+          // Each established SSE connection reconciles this tab first. Only a
+          // successful authorized GET is followed by a generic follower signal.
+          if (modo === "leader") {
+            await controladorPestanasRef.current?.confirmarSnapshotYNotificarSeguidoras(cargar);
+          } else {
+            await coordinador.ejecutarAhora();
+          }
           cargaInicialResuelta = true;
           if (errorPermanenteRef.current || cancelado || version !== generacionActividad || nuevoControlador.signal.aborted) {
             nuevoControlador.abort();
@@ -256,6 +321,7 @@ export default function TurnosWidget({
             while (
               !cancelado &&
               version === generacionActividad &&
+              modoEventos === modo &&
               document.visibilityState === "visible"
             ) {
               const { value, done } = await reader.read();
@@ -270,11 +336,15 @@ export default function TurnosWidget({
               buffer = bloques.pop() ?? "";
 
               for (const bloque of bloques) {
+                if (nuevoControlador.signal.aborted || version !== generacionActividad || modoEventos !== modo) break;
                 const lineasData = bloque.split(/\r?\n/).filter((linea) => linea.startsWith("data:"));
                 if (!lineasData.length) continue;
                 demoraMs = 1000;
                 const contenido = lineasData.map((linea) => linea.slice(5).trimStart()).join("\n");
-                if (debeActualizarPorEventoTurnero(contenido, cola)) programarCarga();
+                if (debeActualizarPorEventoTurnero(contenido, cola)) {
+                  if (modo === "leader") controladorPestanasRef.current?.publicarInvalidacion();
+                  programarCarga();
+                }
               }
             }
           } finally {
@@ -294,6 +364,7 @@ export default function TurnosWidget({
           if (
             !cancelado &&
             version === generacionActividad &&
+            modoEventos === modo &&
             document.visibilityState === "visible" &&
             !nuevoControlador.signal.aborted
           ) {
@@ -302,7 +373,15 @@ export default function TurnosWidget({
             );
           }
         } catch (cause) {
-          if (!cargaInicialResuelta && !errorPermanenteRef.current && !cancelado && document.visibilityState === "visible") {
+          if (
+            !cargaInicialResuelta &&
+            !errorPermanenteRef.current &&
+            !cancelado &&
+            version === generacionActividad &&
+            modoEventos === modo &&
+            !nuevoControlador.signal.aborted &&
+            document.visibilityState === "visible"
+          ) {
             cargaInicialResuelta = true;
             await coordinadorRef.current?.ejecutarAhora();
           }
@@ -327,6 +406,7 @@ export default function TurnosWidget({
         if (
           !cancelado &&
           version === generacionActividad &&
+          modoEventos === modo &&
           document.visibilityState === "visible" &&
           !errorPermanenteRef.current
         ) {
@@ -340,36 +420,102 @@ export default function TurnosWidget({
       if (
         cancelado ||
         document.visibilityState !== "visible" ||
-        errorPermanenteRef.current
+        errorPermanenteRef.current ||
+        sesionPausadaRef.current
       ) {
         return;
       }
 
+      detenerModoEventos();
       cancelarTemporizadores();
-      detenerConexion();
-      generacionActividad++;
+      void controladorPestanasRef.current?.detener();
+      controladorPestanasRef.current = null;
       coordinadorRef.current?.detener();
       coordinadorRef.current = crearCoordinador();
-      cargaInicialResuelta = false;
 
       iniciarReloj();
-
-      void eventos(generacionActividad);
+      const scope = cola ?? "visitas";
+      const controladorPestanas = new ControladorWidgetTurnero(scope, {
+        createCoordinator: (coordinacionScope, onEvent) =>
+          crearCoordinadorTurnero(coordinacionScope, { onEvent }),
+        onStreamStart: iniciarEventos,
+        onStreamStop: detenerModoEventos,
+        onSnapshot: programarCarga,
+        onSessionPause: (message) => {
+          const attempt = message.type === "SESSION_CHANGED"
+            ? guardiaRevalidacion.iniciar()
+            : null;
+          if (message.type === "SESSION_ENDED") guardiaRevalidacion.invalidar();
+          sesionPausadaRef.current = true;
+          errorPermanenteRef.current = true;
+          controladorCargaRef.current?.abort();
+          solicitudRef.current = null;
+          coordinadorRef.current?.detener();
+          cancelarTemporizadores();
+          setTurnos([]);
+          setError("La sesiÃ³n cambiÃ³ o finalizÃ³. Valida nuevamente tu acceso.");
+          if (message.type === "SESSION_CHANGED" && attempt && contextoSesion) {
+            void (async () => {
+              const resultado = await revalidarSesionTurnero(contextoSesion, attempt.signal);
+              if (cancelado || !guardiaRevalidacion.vigente(attempt.revision)) return;
+              if (resultado === "compatible") {
+                errorPermanenteRef.current = false;
+                sesionPausadaRef.current = false;
+                setError("");
+                if (controladorPestanasRef.current === controladorPestanas) {
+                  crearCoordinador();
+                  iniciarReloj();
+                  controladorPestanas.reanudarTrasValidarSesion();
+                } else if (document.visibilityState === "visible") {
+                  iniciarActividad();
+                }
+                return;
+              }
+              if (resultado === "no_autenticada" || resultado === "contexto_cambiado") {
+                setTurnos([]);
+                controladorPestanas.notificarCierreSesion();
+                window.location.replace("/ingreso");
+                return;
+              }
+              if (resultado === "error") {
+                setError("No fue posible validar la sesion. El turnero permanece pausado.");
+              }
+            })();
+          } else {
+            setTurnos([]);
+            if (message.type === "SESSION_ENDED" || !contextoSesion) {
+              window.location.replace("/ingreso");
+            }
+          }
+        },
+      });
+      controladorPestanasRef.current = controladorPestanas;
+      controladorPestanas.iniciar();
     };
 
     const suspenderActividad = () => {
       generacionActividad++;
       limpiarRecursos();
+      void controladorPestanasRef.current?.detener();
+      controladorPestanasRef.current = null;
       coordinadorRef.current = null;
     };
 
     const manejarVisibilidad = () => {
       if (document.visibilityState === "hidden") {
+        setTurnos([]);
         suspenderActividad();
       } else {
         iniciarActividad();
       }
     };
+
+    const manejarPageHide = () => {
+      setTurnos([]);
+      suspenderActividad();
+    };
+
+    const manejarPageShow = () => iniciarActividad();
 
     if (typeof BroadcastChannel !== "undefined") {
       canalRef.current = new BroadcastChannel(
@@ -385,6 +531,8 @@ export default function TurnosWidget({
       "visibilitychange",
       manejarVisibilidad
     );
+    window.addEventListener("pagehide", manejarPageHide);
+    window.addEventListener("pageshow", manejarPageShow);
 
     iniciarActividad();
 
@@ -395,14 +543,17 @@ export default function TurnosWidget({
         "visibilitychange",
         manejarVisibilidad
       );
+      window.removeEventListener("pagehide", manejarPageHide);
+      window.removeEventListener("pageshow", manejarPageShow);
 
       suspenderActividad();
+      guardiaRevalidacion.invalidar();
       invalidarAutorizacionRef.current = null;
 
       canalRef.current?.close();
       canalRef.current = null;
     };
-  }, [cargar, cola, programarCarga]);
+  }, [cargar, cola, contextoSesion, programarCarga]);
 
   async function actuar(
     turno: Turno,
@@ -438,6 +589,12 @@ export default function TurnosWidget({
       });
 
       const data = await response.json();
+
+      if (esRespuestaNoAutorizada(response.status)) {
+        invalidarAutorizacionRef.current?.();
+        setError("La sesion no tiene permiso para modificar este turno. Inicia sesion nuevamente.");
+        return;
+      }
 
       if (!response.ok || !data.ok) {
         throw new Error(

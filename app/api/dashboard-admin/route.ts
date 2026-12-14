@@ -11,6 +11,23 @@ import {
 } from "@/lib/fechas";
 
 import { obtenerSesion } from "@/lib/auth";
+import { tienePermiso } from "@/lib/permisos";
+
+interface UltimaVisitaDashboard {
+  fecha: string;
+  documento: string;
+  nombre: string;
+  tipo: string;
+}
+
+interface UltimoMovimientoDashboard {
+  correlativo: string;
+  nombre: string;
+  codigo: string;
+  usd: number;
+  caja: string;
+  estado: string;
+}
 
 export async function GET(req: Request) {
 
@@ -33,6 +50,20 @@ export async function GET(req: Request) {
         },
         {
           status: 401,
+        }
+      );
+
+    }
+
+    if (!tienePermiso(sesion.rol, "admin")) {
+
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "No tiene permiso para consultar el dashboard administrativo.",
+        },
+        {
+          status: 403,
         }
       );
 
@@ -65,14 +96,6 @@ export async function GET(req: Request) {
     const gestionRows =
       gestionResponse.data.values || [];
 
-    const usuariosResponse =
-      await sheets.spreadsheets.values.get({
-        spreadsheetId:
-          MODULO_CAJA_SHEET_ID,
-        range:
-          "UsuariosCaja!A:F",
-      });
-
     const visitasResponse =
       await sheets.spreadsheets.values.get({
         spreadsheetId:
@@ -95,14 +118,52 @@ export async function GET(req: Request) {
     const detalleRows =
       detalleResponse.data.values || [];
 
-    const usuariosRows =
-      usuariosResponse.data.values || [];
-
     const visitasRows =
       visitasResponse.data.values || [];
 
     const registroRows =
       registroResponse.data.values || [];
+
+    // Índices de primera coincidencia; las claves de origen se conservan crudas.
+    const primerDetallePorCorrelativo =
+      new Map<unknown, (typeof detalleRows)[number]>();
+
+    detalleRows
+      .slice(1)
+      .forEach((detalle) => {
+
+        const correlativo = detalle[0];
+
+        if (!primerDetallePorCorrelativo.has(correlativo)) {
+
+          primerDetallePorCorrelativo.set(
+            correlativo,
+            detalle
+          );
+
+        }
+
+      });
+
+    const primeraCajaPorCorrelativo =
+      new Map<unknown, (typeof cajaRows)[number]>();
+
+    cajaRows
+      .slice(1)
+      .forEach((caja) => {
+
+        const correlativo = caja[1];
+
+        if (!primeraCajaPorCorrelativo.has(correlativo)) {
+
+          primeraCajaPorCorrelativo.set(
+            correlativo,
+            caja
+          );
+
+        }
+
+      });
 
     const hoy =
       hoyISO();
@@ -145,8 +206,6 @@ export async function GET(req: Request) {
 
     let recibosHoy = 0;
     let usdHoy = 0;
-    let anuladosHoy = 0;
-
     let recibosMes = 0;
     let usdMes = 0;
     let anuladosMes = 0;
@@ -185,7 +244,7 @@ export async function GET(req: Request) {
 
     let extranjeros = 0;
 
-    const ultimasVisitas: any[] = [];
+    const ultimasVisitas: UltimaVisitaDashboard[] = [];
 
     let caja1Recibos = 0;
     let caja1Usd = 0;
@@ -193,7 +252,7 @@ export async function GET(req: Request) {
     let caja2Recibos = 0;
     let caja2Usd = 0;
 
-    const ultimosMovimientos: any[] =
+    const ultimosMovimientos: UltimoMovimientoDashboard[] =
       [];
 
     cajaRows
@@ -230,15 +289,6 @@ export async function GET(req: Request) {
         if (
           fechaSolo === hoy
         ) {
-
-          if (
-            estado ===
-            "ANULADO"
-          ) {
-
-            anuladosHoy++;
-
-          }
 
           if (
             estado ===
@@ -319,12 +369,7 @@ export async function GET(req: Request) {
           row[1] || "";
 
         const primerDetalle =
-          detalleRows
-            .slice(1)
-            .find(
-              (d) =>
-                d[0] === correlativo
-            );
+          primerDetallePorCorrelativo.get(correlativo);
 
         const codigoActuacion =
           primerDetalle?.[1] || "";
@@ -392,11 +437,7 @@ export async function GET(req: Request) {
           );
 
         const caja =
-          cajaRows
-            .slice(1)
-            .find(
-              r => r[1] === correlativo
-            );
+          primeraCajaPorCorrelativo.get(correlativo);
 
         const usd =
           Number(
@@ -479,11 +520,7 @@ export async function GET(req: Request) {
           detalle[0] || "";
 
         const recibo =
-          cajaRows
-            .slice(1)
-            .find(
-              r => r[1] === correlativo
-            );
+          primeraCajaPorCorrelativo.get(correlativo);
 
         if (!recibo)
           return;
@@ -727,15 +764,6 @@ export async function GET(req: Request) {
 
       });
 
-    const usuariosActivos =
-      usuariosRows
-        .slice(1)
-        .filter(
-          (row) =>
-            row[4] ===
-            "SI"
-        ).length;
-
     ultimosMovimientos.reverse();
 
     return NextResponse.json({
@@ -821,7 +849,7 @@ export async function GET(req: Request) {
     });
 
   } catch (
-    error: any
+    error: unknown
   ) {
 
     console.error(
@@ -832,9 +860,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          error?.message ??
-          "No fue posible obtener los datos del dashboard.",
+        error: "No fue posible obtener los datos del dashboard.",
       },
       {
         status: 500,

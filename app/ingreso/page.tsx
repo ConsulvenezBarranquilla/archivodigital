@@ -2,6 +2,19 @@
 
 import { useState } from "react";
 import { obtenerPaginaInicio } from "@/lib/rutas";
+import { notificarCambioSesionTurnero } from "@/lib/turnero-coordinacion";
+import { notificarSesionTurneroTrasLogin } from "@/lib/turnero-widget-coordinacion";
+import type { RespuestaLoginExitosa } from "@/lib/types/usuario";
+
+function esRespuestaLoginExitosa(value: unknown): value is RespuestaLoginExitosa {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const data = value as Record<string, unknown>;
+  return data.ok === true &&
+    typeof data.usuario === "string" &&
+    typeof data.nombre === "string" &&
+    typeof data.rol === "string" &&
+    (data.caja === undefined || typeof data.caja === "string");
+}
 
 export default function IngresoPage() {
   const [usuario, setUsuario] = useState("");
@@ -16,7 +29,7 @@ export default function IngresoPage() {
 const [
   usuarioLogin,
   setUsuarioLogin,
-] = useState<any>(null);
+] = useState<RespuestaLoginExitosa | null>(null);
 
 const [
   cajaSeleccionada,
@@ -39,12 +52,17 @@ const [
       }),
     });
 
-    const data = await response.json();
+    const value: unknown = await response.json();
 
-    if (!data.ok) {
-  setMensaje(data.mensaje);
+    if (!response.ok || !esRespuestaLoginExitosa(value)) {
+  const errorData = value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+  setMensaje(typeof errorData?.mensaje === "string" ? errorData.mensaje : "No fue posible iniciar sesión.");
   return;
 }
+
+const data = value;
 
 const rol = data.rol?.toString().trim().toLowerCase();
 
@@ -54,6 +72,12 @@ if (
   rol === "analista" ||
   rol === "admin"
 ) {
+
+  notificarSesionTurneroTrasLogin(
+    false,
+    false,
+    () => notificarCambioSesionTurnero("SESSION_CHANGED"),
+  );
 
   localStorage.setItem(
     "usuarioCaja",
@@ -98,6 +122,11 @@ return;
   }
 async function continuarCaja() {
 
+  if (!usuarioLogin) {
+    setMensaje("Vuelva a iniciar sesión antes de seleccionar una caja.");
+    return;
+  }
+
   setMensaje("Verificando disponibilidad de la caja...");
 
   try {
@@ -128,6 +157,12 @@ async function continuarCaja() {
 
       return;
     }
+
+    notificarSesionTurneroTrasLogin(
+      true,
+      true,
+      () => notificarCambioSesionTurnero("SESSION_CHANGED"),
+    );
 
     localStorage.setItem(
       "usuarioCaja",
