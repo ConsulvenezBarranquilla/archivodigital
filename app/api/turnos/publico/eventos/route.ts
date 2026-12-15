@@ -88,6 +88,10 @@ function respuestaSinVinculo(estado: {
 
 export async function POST(request: NextRequest) {
   const inicioHandler = performance.now();
+  const intentoClienteSolicitado = Number(request.headers?.get("x-turnero-connection-attempt"));
+  const intentoCliente = Number.isSafeInteger(intentoClienteSolicitado) && intentoClienteSolicitado >= 1 && intentoClienteSolicitado <= 100_000
+    ? intentoClienteSolicitado
+    : null;
   let inicioStream: number | null = null;
   let duracionHandlerMs: number | null = null;
   const redisOperaciones: Record<string, AcumuladorOperacion> = {};
@@ -148,6 +152,7 @@ export async function POST(request: NextRequest) {
     try {
       console.info("Turnero SSE diagnóstico", {
         ruta: "publica",
+        intentoCliente,
         duracionHandlerMs: duracionHandlerMs ?? performance.now() - inicioHandler,
         duracionStreamMs: inicioStream === null ? null : performance.now() - inicioStream,
         motivoCierre: motivo,
@@ -342,6 +347,10 @@ export async function POST(request: NextRequest) {
     let lecturaEnCurso: Promise<ReadableStreamReadResult<Uint8Array>> | null = null;
 
     let buffer = "";
+    const lineasPendientes: string[] = [];
+    const MAX_BUFFER_SSE = 64 * 1024;
+    let manejarAbort: (() => void) | null = null;
+    let manejarPull: (() => Promise<void>) | null = null;
 
     let controllerRef:
       | ReadableStreamDefaultController<Uint8Array>
@@ -382,6 +391,12 @@ export async function POST(request: NextRequest) {
           clearTimeout(limiteStream);
           limiteStream = null;
         }
+        if (manejarAbort) {
+          request.signal.removeEventListener("abort", manejarAbort);
+          manejarAbort = null;
+        }
+        buffer = "";
+        lineasPendientes.length = 0;
 
         try {
           controllerRef?.close();
@@ -597,9 +612,9 @@ export async function POST(request: NextRequest) {
           }
         };
 
-        const leer = async () => {
+        const leerLinea = async (): Promise<string | null> => {
           try {
-            while (!cerrado) {
+            while (!cerrado && lineasPendientes.length === 0) {
               const lectura = reader.read();
               lecturaEnCurso = lectura;
               let resultado: ReadableStreamReadResult<Uint8Array>;
@@ -611,8 +626,14 @@ export async function POST(request: NextRequest) {
               const { value, done } = resultado;
 
               if (done) {
-                await cerrarStream("upstream_eof");
-                break;
+                if (buffer.length) {
+                  lineasPendientes.push(buffer);
+                  buffer = "";
+                } else {
+                  await cerrarStream("upstream_eof");
+                  return null;
+                }
+                continue;
               }
 
               metricas.bytesLeidos += value.byteLength;
@@ -624,15 +645,14 @@ export async function POST(request: NextRequest) {
               // Mantener el parser funcional actual: admite LF y CRLF; CR aislado
               // no se reconoce para no alterar el tratamiento existente del stream.
               const lineas = buffer.split(/\r?\n/);
-
               buffer = lineas.pop() ?? "";
-
-              for (const linea of lineas) {
-                if (cerrado) break;
-
-                await procesarLinea(linea);
+              lineasPendientes.push(...lineas);
+              const caracteresPendientes = buffer.length + lineasPendientes.reduce((total, linea) => total + linea.length, 0);
+              if (caracteresPendientes > MAX_BUFFER_SSE) {
+                throw new Error("SSE pending data exceeds the permitted buffer size");
               }
             }
+            return lineasPendientes.shift() ?? null;
           } catch (error) {
             if (!request.signal.aborted && !cerrado) metricas.erroresProcesamiento++;
             if (!request.signal.aborted && !cerrado) {
@@ -651,12 +671,7 @@ export async function POST(request: NextRequest) {
               request.signal.aborted ? "cliente_cancelado" : "error_lectura",
               { error }
             );
-          } finally {
-            if (limiteStream !== null) {
-              clearTimeout(limiteStream);
-              limiteStream = null;
-            }
-
+            return null;
           }
         };
 
@@ -671,9 +686,19 @@ export async function POST(request: NextRequest) {
         limiteStream = setTimeout(() => {
           void cerrarStream("limite_de_duracion");
         }, DURACION_STREAM_MS);
+        manejarPull = async () => {
+          while (!cerrado && (controllerRef?.desiredSize ?? 0) > 0) {
+            const bytesAntes = metricas.bytesEncolados;
+            const linea = await leerLinea();
+            if (linea === null || cerrado) return;
+            await procesarLinea(linea);
+            if (metricas.bytesEncolados > bytesAntes) return;
+          }
+        };
+      },
 
-        // Comenzar la lectura de Redis.
-        void leer();
+      async pull() {
+        await manejarPull?.();
       },
 
       async cancel() {
@@ -683,7 +708,7 @@ export async function POST(request: NextRequest) {
 
     // Si Next.js detecta la cancelación de la petición,
     // cerrar también la suscripción de Redis.
-    const manejarAbort = () => {
+    manejarAbort = () => {
       void cerrarStream("cliente_cancelado");
     };
 

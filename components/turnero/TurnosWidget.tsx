@@ -17,7 +17,10 @@ import {
   revalidarSesionTurnero,
 } from "@/lib/turnero-widget-coordinacion";
 import { crearCoordinadorTurnero } from "@/lib/turnero-coordinacion";
-import { useContextoUsuarioSistema } from "@/components/layout/SistemaLayout";
+import {
+  useActualizarUsuarioSistema,
+  useContextoUsuarioSistema,
+} from "@/components/layout/SistemaLayout";
 
 type Turno = {
   id: string;
@@ -61,6 +64,18 @@ export default function TurnosWidget({
   const [error, setError] = useState("");
   const [ahora, setAhora] = useState(() => Date.now());
   const contextoSesion = useContextoUsuarioSistema();
+  const actualizarUsuarioSistema = useActualizarUsuarioSistema();
+  const contextoSesionRef = useRef(contextoSesion);
+  const hayLlamadosActivos = turnos.some((turno) => turno.estado === "llamado");
+  useEffect(() => {
+    contextoSesionRef.current = contextoSesion;
+  }, [contextoSesion]);
+
+  useEffect(() => {
+    if (!abierto || !hayLlamadosActivos) return;
+    const reloj = window.setInterval(() => setAhora(Date.now()), 1000);
+    return () => window.clearInterval(reloj);
+  }, [abierto, hayLlamadosActivos]);
 
   const canalRef = useRef<BroadcastChannel | null>(null);
   const solicitudRef = useRef<Promise<boolean> | null>(null);
@@ -135,11 +150,11 @@ export default function TurnosWidget({
 
   useEffect(() => {
     let cancelado = false;
+    let actividadIniciada = false;
     const guardiaRevalidacion = guardiaRevalidacionRef.current;
     let controlador: AbortController | null = null;
     let reintento: number | null = null;
     let resolverReintento: (() => void) | null = null;
-    let reloj: number | null = null;
     let cargaInicialResuelta = false;
     let generacionActividad = 0;
 
@@ -152,16 +167,11 @@ export default function TurnosWidget({
         resolver?.();
       }
 
-      if (reloj !== null) {
-        window.clearInterval(reloj);
-        reloj = null;
-      }
-
     };
 
     const crearCoordinador = () => {
       const coordinador = new CoordinadorRecargasTurnero(
-        async () => { await cargar(); },
+        async () => cargar(),
         (callback, delay) => window.setTimeout(callback, delay),
         (timer) => window.clearTimeout(timer as number),
       );
@@ -209,16 +219,6 @@ export default function TurnosWidget({
     });
     invalidarAutorizacionRef.current = invalidarAutorizacion;
 
-    const iniciarReloj = () => {
-      if (reloj !== null) return;
-
-      setAhora(Date.now());
-
-      reloj = window.setInterval(() => {
-        setAhora(Date.now());
-      }, 1000);
-    };
-
     const esperar = (ms: number) =>
       new Promise<void>((resolve) => {
         resolverReintento = resolve;
@@ -248,6 +248,7 @@ export default function TurnosWidget({
 
     const eventos = async (version: number, modo: "leader" | "fallback") => {
       let demoraMs = 1000;
+      let intentoConexion = 0;
 
       while (
         !cancelado &&
@@ -258,11 +259,14 @@ export default function TurnosWidget({
       ) {
         const nuevoControlador = new AbortController();
         controlador = nuevoControlador;
+        intentoConexion++;
 
         try {
           const response = await fetch("/api/turnos/eventos", {
             headers: {
               Accept: "text/event-stream",
+              "x-turnero-client-mode": modo,
+              "x-turnero-connection-attempt": String(intentoConexion),
             },
             cache: "no-store",
             signal: nuevoControlador.signal,
@@ -301,12 +305,13 @@ export default function TurnosWidget({
           const coordinador = coordinadorRef.current ?? crearCoordinador();
           // Each established SSE connection reconciles this tab first. Only a
           // successful authorized GET is followed by a generic follower signal.
+          let reconciliado = false;
           if (modo === "leader") {
-            await controladorPestanasRef.current?.confirmarSnapshotYNotificarSeguidoras(cargar);
+            reconciliado = await controladorPestanasRef.current?.confirmarSnapshotYNotificarSeguidoras(cargar) ?? false;
           } else {
-            await coordinador.ejecutarAhora();
+            reconciliado = await coordinador.ejecutarAhora();
           }
-          cargaInicialResuelta = true;
+          cargaInicialResuelta = reconciliado;
           if (errorPermanenteRef.current || cancelado || version !== generacionActividad || nuevoControlador.signal.aborted) {
             nuevoControlador.abort();
             break;
@@ -382,8 +387,11 @@ export default function TurnosWidget({
             !nuevoControlador.signal.aborted &&
             document.visibilityState === "visible"
           ) {
-            cargaInicialResuelta = true;
-            await coordinadorRef.current?.ejecutarAhora();
+            const reconciliado = await coordinadorRef.current?.ejecutarAhora() ?? false;
+            cargaInicialResuelta = reconciliado;
+            if (reconciliado && modo === "leader") {
+              controladorPestanasRef.current?.publicarInvalidacion();
+            }
           }
           if (
             !cancelado &&
@@ -418,6 +426,7 @@ export default function TurnosWidget({
 
     const iniciarActividad = () => {
       if (
+        actividadIniciada ||
         cancelado ||
         document.visibilityState !== "visible" ||
         errorPermanenteRef.current ||
@@ -425,6 +434,7 @@ export default function TurnosWidget({
       ) {
         return;
       }
+      actividadIniciada = true;
 
       detenerModoEventos();
       cancelarTemporizadores();
@@ -433,7 +443,6 @@ export default function TurnosWidget({
       coordinadorRef.current?.detener();
       coordinadorRef.current = crearCoordinador();
 
-      iniciarReloj();
       const scope = cola ?? "visitas";
       const controladorPestanas = new ControladorWidgetTurnero(scope, {
         createCoordinator: (coordinacionScope, onEvent) =>
@@ -445,6 +454,7 @@ export default function TurnosWidget({
           const attempt = message.type === "SESSION_CHANGED"
             ? guardiaRevalidacion.iniciar()
             : null;
+          const contextoAnterior = contextoSesionRef.current;
           if (message.type === "SESSION_ENDED") guardiaRevalidacion.invalidar();
           sesionPausadaRef.current = true;
           errorPermanenteRef.current = true;
@@ -454,36 +464,41 @@ export default function TurnosWidget({
           cancelarTemporizadores();
           setTurnos([]);
           setError("La sesiÃ³n cambiÃ³ o finalizÃ³. Valida nuevamente tu acceso.");
-          if (message.type === "SESSION_CHANGED" && attempt && contextoSesion) {
+          if (message.type === "SESSION_CHANGED" && attempt && contextoAnterior) {
             void (async () => {
-              const resultado = await revalidarSesionTurnero(contextoSesion, attempt.signal);
+              const resultado = await revalidarSesionTurnero(contextoAnterior, attempt.signal);
               if (cancelado || !guardiaRevalidacion.vigente(attempt.revision)) return;
-              if (resultado === "compatible") {
+              if (resultado.estado === "compatible") {
+                actualizarUsuarioSistema({
+                  usuario: resultado.sesion.usuario,
+                  nombre: resultado.sesion.nombre ?? contextoAnterior.nombre,
+                  rol: resultado.sesion.rol,
+                  caja: resultado.sesion.caja,
+                });
                 errorPermanenteRef.current = false;
                 sesionPausadaRef.current = false;
                 setError("");
                 if (controladorPestanasRef.current === controladorPestanas) {
                   crearCoordinador();
-                  iniciarReloj();
                   controladorPestanas.reanudarTrasValidarSesion();
                 } else if (document.visibilityState === "visible") {
                   iniciarActividad();
                 }
                 return;
               }
-              if (resultado === "no_autenticada" || resultado === "contexto_cambiado") {
+              if (resultado.estado === "no_autenticada" || resultado.estado === "contexto_cambiado") {
                 setTurnos([]);
                 controladorPestanas.notificarCierreSesion();
                 window.location.replace("/ingreso");
                 return;
               }
-              if (resultado === "error") {
+              if (resultado.estado === "error") {
                 setError("No fue posible validar la sesion. El turnero permanece pausado.");
               }
             })();
           } else {
             setTurnos([]);
-            if (message.type === "SESSION_ENDED" || !contextoSesion) {
+            if (message.type === "SESSION_ENDED" || !contextoAnterior) {
               window.location.replace("/ingreso");
             }
           }
@@ -494,6 +509,8 @@ export default function TurnosWidget({
     };
 
     const suspenderActividad = () => {
+      if (!actividadIniciada) return;
+      actividadIniciada = false;
       generacionActividad++;
       limpiarRecursos();
       void controladorPestanasRef.current?.detener();
@@ -553,7 +570,7 @@ export default function TurnosWidget({
       canalRef.current?.close();
       canalRef.current = null;
     };
-  }, [cargar, cola, contextoSesion, programarCarga]);
+  }, [cargar, cola, actualizarUsuarioSistema, programarCarga]);
 
   async function actuar(
     turno: Turno,

@@ -9,11 +9,14 @@ export type ModoStreamWidgetTurnero = "leader" | "fallback";
 
 export type ContextoSesionTurnero = {
   usuario: string;
+  nombre?: string;
   rol: string;
   caja?: string;
 };
 
-export type ResultadoRevalidacionSesionTurnero = "compatible" | "no_autenticada" | "contexto_cambiado" | "error" | "cancelada";
+export type ResultadoRevalidacionSesionTurnero =
+  | { estado: "compatible"; sesion: ContextoSesionTurnero }
+  | { estado: "no_autenticada" | "contexto_cambiado" | "error" | "cancelada" };
 
 function normalizarSesionTurnero(value: unknown): ContextoSesionTurnero | null {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
@@ -23,6 +26,7 @@ function normalizarSesionTurnero(value: unknown): ContextoSesionTurnero | null {
   if (typeof data.rol !== "string" || !data.rol.trim()) return null;
   return {
     usuario: data.usuario.trim(),
+    nombre: typeof data.nombre === "string" ? data.nombre : undefined,
     rol: data.rol.trim().toLowerCase(),
     caja: typeof data.caja === "string" && data.caja.trim() ? data.caja.trim() : undefined,
   };
@@ -33,8 +37,19 @@ export function sesionesCompatiblesTurnero(
   current: ContextoSesionTurnero,
 ): boolean {
   return previous.usuario.trim().toUpperCase() === current.usuario.trim().toUpperCase() &&
-    previous.rol.trim().toLowerCase() === current.rol.trim().toLowerCase() &&
-    (previous.caja ?? "").trim().toLowerCase() === (current.caja ?? "").trim().toLowerCase();
+    previous.rol.trim().toLowerCase() === current.rol.trim().toLowerCase();
+}
+
+export function actualizarContextoSesionTurneroValidada<T extends ContextoSesionTurnero>(
+  previous: T,
+  current: ContextoSesionTurnero,
+): T {
+  if (!sesionesCompatiblesTurnero(previous, current)) return previous;
+  return {
+    ...previous,
+    nombre: current.nombre ?? previous.nombre,
+    caja: current.caja,
+  } as T;
 }
 
 /** Revalidates server auth and its user/role/cash-desk context without browser storage. */
@@ -50,16 +65,17 @@ export async function revalidarSesionTurnero(
       cache: "no-store",
       signal,
     });
-    if (signal.aborted) return "cancelada";
-    if (response.status === 401 || response.status === 403) return "no_autenticada";
-    if (!response.ok) return "error";
+    if (signal.aborted) return { estado: "cancelada" };
+    if (response.status === 401 || response.status === 403) return { estado: "no_autenticada" };
+    if (!response.ok) return { estado: "error" };
 
     const current = normalizarSesionTurnero(await response.json());
-    if (signal.aborted) return "cancelada";
-    if (!current) return "no_autenticada";
-    return sesionesCompatiblesTurnero(previous, current) ? "compatible" : "contexto_cambiado";
+    if (signal.aborted) return { estado: "cancelada" };
+    if (!current) return { estado: "no_autenticada" };
+    if (!sesionesCompatiblesTurnero(previous, current)) return { estado: "contexto_cambiado" };
+    return { estado: "compatible", sesion: current };
   } catch {
-    return signal.aborted ? "cancelada" : "error";
+    return { estado: signal.aborted ? "cancelada" : "error" };
   }
 }
 
@@ -175,7 +191,6 @@ export class ControladorWidgetTurnero {
         this.setStreamMode("leader");
       } else if (event.status === "follower") {
         this.stopStream();
-        this.options.onSnapshot();
       } else if (event.status === "unavailable") {
         this.setStreamMode("fallback");
         this.options.onSnapshot();

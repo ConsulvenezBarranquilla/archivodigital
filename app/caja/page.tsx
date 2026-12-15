@@ -7,7 +7,7 @@ import {
   useRef,
 } from "react";
 
-import SistemaLayout, { useContextoUsuarioSistema } from "@/components/layout/SistemaLayout";
+import SistemaLayout, { useActualizarUsuarioSistema, useContextoUsuarioSistema } from "@/components/layout/SistemaLayout";
 import { MODULOS } from "@/lib/modulos";
 import PopupTitulares from "@/components/caja/PopupTitulares";
 import TurnosWidget from "@/components/turnero/TurnosWidget";
@@ -65,6 +65,20 @@ function esCiudadanoCaja(value: unknown): value is CiudadanoCaja {
     typeof data.nacionalidad === "string";
 }
 
+function esRespuestaSeleccionCaja(value: unknown): value is {
+  ok: true;
+  usuario: string;
+  nombre: string;
+  rol: string;
+  caja: "Caja 1" | "Caja 2";
+} {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const data = value as Record<string, unknown>;
+  return data.ok === true && typeof data.usuario === "string" &&
+    typeof data.nombre === "string" && typeof data.rol === "string" &&
+    (data.caja === "Caja 1" || data.caja === "Caja 2");
+}
+
 export default function CajaPage() {
   return (
     <SistemaLayout titulo="Caja" permiso={MODULOS.CAJA}>
@@ -75,10 +89,8 @@ export default function CajaPage() {
 
 function ContenidoCaja() {
   const usuarioSesion = useContextoUsuarioSistema();
-  const [cajaOverride, setCajaOverride] = useState<{ usuario: string; caja: string } | null>(null);
-  const cajaUsuarioActivo = cajaOverride?.usuario === usuarioSesion?.usuario
-    ? cajaOverride?.caja
-    : usuarioSesion?.caja;
+  const actualizarUsuarioSistema = useActualizarUsuarioSistema();
+  const cajaUsuarioActivo = usuarioSesion?.caja;
 
   const [errorResumen, setErrorResumen] = useState("");
   const [errorActuaciones, setErrorActuaciones] = useState("");
@@ -720,34 +732,46 @@ async function cambiarCaja(nuevaCaja: number) {
                 }
             );
 
-        const data =
-            await response.json();
+        const data: unknown = await response.json();
+        const respuesta = data && typeof data === "object" && !Array.isArray(data)
+            ? data as Record<string, unknown>
+            : null;
 
         if (
             !response.ok ||
-            !data.ok
+            !esRespuestaSeleccionCaja(data)
         ) {
 
             setMensaje(
-                data.mensaje ||
+                (typeof respuesta?.mensaje === "string" && respuesta.mensaje) ||
                 "No fue posible cambiar de caja."
             );
 
             return;
         }
 
-        notificarCambioSesionTurnero("SESSION_CHANGED");
+        if (
+            data.usuario.trim().toUpperCase() !== usuario.usuario.trim().toUpperCase() ||
+            data.rol.trim().toLowerCase() !== usuario.rol.trim().toLowerCase()
+        ) {
+            notificarCambioSesionTurnero("SESSION_CHANGED");
+            setMensaje("La sesión cambió. Valida nuevamente tu acceso.");
+            return;
+        }
 
         const nuevoUsuario = {
-            ...usuario,
-            caja:
-                cajaNueva,
+            usuario: data.usuario,
+            nombre: data.nombre,
+            rol: data.rol.trim().toLowerCase(),
+            caja: data.caja,
         };
+
+        actualizarUsuarioSistema(nuevoUsuario);
+        notificarCambioSesionTurnero("SESSION_CHANGED");
 
         controladorResumenRef.current?.abort();
         setResumenCaja(null);
         setErrorResumen("");
-        setCajaOverride({ usuario: usuario.usuario, caja: cajaNueva });
 
         localStorage.setItem(
             "usuarioCaja",

@@ -166,6 +166,19 @@ test("two simultaneous tabs elect one leader and one follower", async () => {
   await Promise.all([a.detener(), b.detener()]);
 });
 
+test("a new leader defers its initial snapshot until its SSE connection is reconciled", async () => {
+  const browser = sharedTabs(1)[0];
+  const events = [];
+  const coordinator = createCoordinator("visitas", browser, events);
+
+  coordinator.iniciar();
+  await flush();
+
+  assert.equal(coordinator.estado, "leader");
+  assert.equal(events.some((event) => event.type === "snapshot-required" && event.reason === "startup"), false);
+  await coordinator.detener();
+});
+
 test("three simultaneous tabs still have one leader", async () => {
   const browsers = sharedTabs(3);
   const tabs = browsers.map((browser) => createCoordinator("analistas", browser));
@@ -296,7 +309,7 @@ test("sequence duplicates and old messages are discarded; gaps request a snapsho
   await Promise.all([a.detener(), b.detener()]);
 });
 
-test("a new leader epoch asks followers for a fresh snapshot", async () => {
+test("a new leader epoch waits for the leader's confirmed snapshot before refreshing followers", async () => {
   const browsers = sharedTabs(3);
   const events = [];
   const tabs = browsers.map((browser) => createCoordinator("analistas", browser, events));
@@ -314,7 +327,7 @@ test("a new leader epoch asks followers for a fresh snapshot", async () => {
   assert.notEqual(nextLeader.epoca, previousEpoch);
   assert.equal(observer.estado, "follower");
   assert.equal(observer.epoca, nextLeader.epoca);
-  assert.ok(events.some((event) => event.type === "snapshot-required" && event.reason === "leader_changed"));
+  assert.equal(events.some((event) => event.type === "snapshot-required" && event.reason === "leader_changed"), false);
   await Promise.all(tabs.filter((tab) => tab !== previousLeader).map((tab) => tab.detener()));
 });
 
@@ -366,8 +379,8 @@ test("resume after session validation is the only way out of the paused state", 
 
   follower.reanudarTrasValidarSesion();
   await flush();
-  assert.notEqual(follower.estado, "paused");
-  assert.ok(events.some((event) => event.type === "snapshot-required" && event.reason === "resume"));
+  assert.ok(follower.estado === "follower" || follower.estado === "leader");
+  assert.equal(events.some((event) => event.type === "snapshot-required" && event.reason === "resume"), false);
 
   await Promise.all([a.detener(), b.detener()]);
 });
@@ -477,6 +490,7 @@ test("invalid messages, wrong scopes, and messages with turn data are rejected",
   assert.equal(validarMensajeTurnero({ type: "LEADER_HELLO", scope: "visitas", epoch: "e", sequence: 1 }, "visitas"), false);
   assert.equal(validarMensajeTurnero({ type: "EVENT_INVALIDATE", scope: "visitas", epoch: "e", sequence: 1, queue: "analistas" }, "visitas"), false);
   assert.equal(validarMensajeTurnero({ type: "EVENT_INVALIDATE", scope: "visitas", epoch: "e", sequence: 1, queue: "visitas", document: "private" }, "visitas"), false);
+  assert.equal(validarMensajeTurnero({ type: "SESSION_CHANGED", scope: "visitas", epoch: null, caja: "Caja 2" }, "visitas"), false);
   assert.equal(validarMensajeTurnero(null, "visitas"), false);
 });
 

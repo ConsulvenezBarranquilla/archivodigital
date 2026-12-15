@@ -233,20 +233,20 @@ test("privada: retransmite chunks fragmentados byte por byte y mide leídos/enco
   assert.equal(reader.liberaciones, 1);
 });
 
-test("privada: cuenta bytes devueltos por read aunque el timeout cierre antes del enqueue", async () => {
+test("privada: el timeout no lee upstream si el cliente no solicita datos", async () => {
   const reader = readerFalso({ cancelar: "value" });
   const env = entornoPrivado(reader);
   const response = await env.handler(new Request("http://localhost/api/turnos/eventos"));
-  await esperar(() => reader.tieneLecturaPendiente);
   env.timers.fire();
   await leerHastaFin(response);
   await esperar(() => env.summaries.length === 1);
 
   const metrics = resumen(env);
   assert.equal(metrics.motivoCierre, "timeout");
-  assert.equal(metrics.bytesLeidos, 2);
+  assert.equal(metrics.bytesLeidos, 0);
   assert.equal(metrics.bytesEncolados, 0);
-  assert.equal(reader.liberaciones, 1);
+  assert.equal(reader.tieneLecturaPendiente, false);
+  assert.equal(reader.cancelaciones, 1);
 });
 
 test("privada: el resumen vence el límite si cancelación y read quedan pendientes", async () => {

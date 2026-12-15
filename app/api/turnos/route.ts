@@ -282,7 +282,8 @@ export async function POST(req: NextRequest) {
       turno.cola === "analistas"
         ? ""
         : sesion.caja || "",
-      tipoOperador
+      tipoOperador,
+      accion === "llamar" ? turno : undefined
     );
 
     return NextResponse.json({

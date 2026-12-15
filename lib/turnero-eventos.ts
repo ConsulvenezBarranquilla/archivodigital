@@ -113,13 +113,14 @@ export class CoordinadorRecargasTurnero {
   private enCurso = false;
   private pendiente = false;
   private detenido = false;
-  private readonly cargar: () => Promise<void>;
+  private readonly cargar: () => Promise<boolean | void>;
   private readonly programar: ProgramarTemporizador;
   private readonly cancelar: CancelarTemporizador;
   private readonly demoraMs: number;
+  private cargaEnCurso: Promise<boolean> | null = null;
 
   constructor(
-    cargar: () => Promise<void>,
+    cargar: () => Promise<boolean | void>,
     programar: ProgramarTemporizador,
     cancelar: CancelarTemporizador,
     demoraMs = 100,
@@ -143,17 +144,14 @@ export class CoordinadorRecargasTurnero {
     }, demoraMs);
   }
 
-  async ejecutarAhora() {
-    if (this.detenido) return;
+  async ejecutarAhora(): Promise<boolean> {
+    if (this.detenido) return false;
     if (this.timer !== null) {
       this.cancelar(this.timer);
       this.timer = null;
     }
-    if (this.enCurso) {
-      this.pendiente = true;
-      return;
-    }
-    await this.ejecutar();
+    if (this.enCurso) return this.cargaEnCurso ?? false;
+    return this.ejecutar();
   }
 
   detener() {
@@ -163,16 +161,26 @@ export class CoordinadorRecargasTurnero {
     this.pendiente = false;
   }
 
-  private async ejecutar() {
-    if (this.detenido || this.enCurso) {
-      if (this.enCurso) this.pendiente = true;
-      return;
+  private async ejecutar(): Promise<boolean> {
+    if (this.detenido) return false;
+    if (this.enCurso) {
+      this.pendiente = true;
+      return this.cargaEnCurso ?? false;
     }
     this.enCurso = true;
+    const carga = (async () => {
+      try {
+        return (await this.cargar()) !== false;
+      } catch {
+        return false;
+      }
+    })();
+    this.cargaEnCurso = carga;
     try {
-      await this.cargar();
+      return await carga;
     } finally {
       this.enCurso = false;
+      this.cargaEnCurso = null;
       if (!this.detenido && this.pendiente) {
         this.pendiente = false;
         this.solicitar();

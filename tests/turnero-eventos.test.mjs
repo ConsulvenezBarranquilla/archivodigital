@@ -205,9 +205,9 @@ test("visibility suspension cancels queued refreshes and a resumed coordinator c
   first.solicitar();
   first.detener();
   assert.equal(clock.callbacks.size, 0);
-  assert.equal(await first.ejecutarAhora(), undefined);
+  assert.equal(await first.ejecutarAhora(), false);
   const resumed = new CoordinadorRecargasTurnero(async () => { gets++; }, clock.programar, clock.cancelar);
-  await resumed.ejecutarAhora();
+  assert.equal(await resumed.ejecutarAhora(), true);
   assert.equal(gets, 1);
   resumed.detener();
 });

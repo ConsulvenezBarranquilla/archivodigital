@@ -179,7 +179,7 @@ function construirEvento(turno: TurnoAtencion, evento: string): TurnoAtencion {
 
 const LUA_CREAR = `
 local existente = redis.call('GET', KEYS[1])
-if existente then return redis.call('GET', KEYS[2]) end
+if existente then return 'EXISTING:' .. (redis.call('GET', KEYS[2]) or '') end
 local turno = cjson.decode(ARGV[1])
 local orden = redis.call('INCR', KEYS[6])
 redis.call('SET', KEYS[2], ARGV[1])
@@ -187,7 +187,7 @@ redis.call('SET', KEYS[1], turno.id)
 redis.call('ZADD', KEYS[3], orden, turno.id)
 if KEYS[4] ~= '' then redis.call('SADD', KEYS[4], turno.id) end
 redis.call('RPUSH', KEYS[5], 'OUTBOX:' .. ARGV[3])
-return ARGV[1]
+return 'CREATED:' .. ARGV[1]
 `;
 
 const LUA_CAMBIAR = `
@@ -254,12 +254,22 @@ export async function crearTurno(input: Omit<TurnoAtencion, "id" | "eventId" | "
     [JSON.stringify(turno), 0, JSON.stringify(evento)],
   );
   const respuestaTexto = typeof respuesta === "string" ? respuesta : "";
-  const existente = respuesta && typeof respuesta === "object"
-    ? respuesta as TurnoAtencion
-    : respuestaTexto.startsWith("{") ? JSON.parse(respuestaTexto) as TurnoAtencion : turno;
+  if (respuestaTexto.startsWith("EXISTING:")) {
+    const existente = respuestaTexto.slice("EXISTING:".length);
+    if (!existente) throw new Error("No fue posible recuperar el turno idempotente.");
+    await vaciarOutbox();
+    return JSON.parse(existente) as TurnoAtencion;
+  }
+  const turnoCreado = respuestaTexto.startsWith("CREATED:")
+    ? JSON.parse(respuestaTexto.slice("CREATED:".length)) as TurnoAtencion
+    : respuesta && typeof respuesta === "object"
+      ? respuesta as TurnoAtencion
+      : respuestaTexto.startsWith("{")
+        ? JSON.parse(respuestaTexto) as TurnoAtencion
+        : turno;
   await publicarEventoTurnero(eventoCreacionTurnero(turno.cola));
   await vaciarOutbox();
-  return existente;
+  return turnoCreado;
 }
 
 export async function listarTurnos(filtro: { cola?: ColaTurno; tipos?: TipoVisitaTurnero[] } = {}): Promise<TurnoAtencion[]> {
@@ -278,9 +288,9 @@ export async function obtenerTurno(id: string) {
   return await redis.get<TurnoAtencion>(claveTurno(id));
 }
 
-export async function cambiarEstadoTurno(id: string, accion: "llamar" | "iniciar_atencion" | "finalizar_atencion" | "atendido", usuario: string, caja = "", tipoOperador: "recepcion" | "caja" | "analista" = "caja") {
+export async function cambiarEstadoTurno(id: string, accion: "llamar" | "iniciar_atencion" | "finalizar_atencion" | "atendido", usuario: string, caja = "", tipoOperador: "recepcion" | "caja" | "analista" = "caja", turnoConocido?: TurnoAtencion) {
   const keyLlamados = claveLlamadosPublicos();
-  const turnoActual = accion === "llamar" ? await obtenerTurno(id) : null;
+  const turnoActual = accion === "llamar" ? turnoConocido ?? await obtenerTurno(id) : null;
   const ahoraMs = Date.now();
   const fallbackUltimoLlamadoMs = turnoActual?.estado === "llamado"
     ? Number(turnoActual.llamadoEnMs) || Date.parse(turnoActual.fechaActualizacion) || 0

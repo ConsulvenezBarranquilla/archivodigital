@@ -3,6 +3,7 @@
 import {
   createContext,
   ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useState,
@@ -15,6 +16,7 @@ import Navigation from "@/components/layout/Navigation";
 import { tienePermiso } from "@/lib/permisos";
 import { obtenerPaginaInicio } from "@/lib/rutas";
 import { notificarCambioSesionTurnero } from "@/lib/turnero-coordinacion";
+import { actualizarContextoSesionTurneroValidada } from "@/lib/turnero-widget-coordinacion";
 import type { UsuarioSistema } from "@/lib/types/usuario";
 
 interface SistemaLayoutProps {
@@ -24,9 +26,19 @@ interface SistemaLayoutProps {
 }
 
 const ContextoUsuarioSistema = createContext<UsuarioSistema | null>(null);
+const ContextoActualizarUsuarioSistema =
+  createContext<((sesion: UsuarioSistema) => void) | null>(null);
 
 export function useContextoUsuarioSistema() {
   return useContext(ContextoUsuarioSistema);
+}
+
+export function useActualizarUsuarioSistema() {
+  const actualizar = useContext(ContextoActualizarUsuarioSistema);
+  if (!actualizar) {
+    throw new Error("useActualizarUsuarioSistema debe usarse dentro de SistemaLayout.");
+  }
+  return actualizar;
 }
 
 export default function SistemaLayout({
@@ -41,6 +53,14 @@ export default function SistemaLayout({
 
   const [cargando, setCargando] =
     useState(true);
+
+  const aplicarSesionValidada = useCallback((sesionValidada: UsuarioSistema) => {
+    setUsuario((actual) => {
+      return actual
+        ? actualizarContextoSesionTurneroValidada(actual, sesionValidada)
+        : actual;
+    });
+  }, []);
 
   useEffect(() => {
     let activo = true;
@@ -192,6 +212,7 @@ export default function SistemaLayout({
 
   return (
     <ContextoUsuarioSistema.Provider value={usuario}>
+    <ContextoActualizarUsuarioSistema.Provider value={aplicarSesionValidada}>
     <main
       className="
         min-h-screen
@@ -234,6 +255,7 @@ export default function SistemaLayout({
         </div>
       </div>
     </main>
+    </ContextoActualizarUsuarioSistema.Provider>
     </ContextoUsuarioSistema.Provider>
   );
 }

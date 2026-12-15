@@ -224,6 +224,7 @@ export default function TurneroPublicoPage() {
     let controlador: AbortController | null = null;
     let esperaReconectar: number | null = null;
     let generacion = 0;
+    let intentoConexion = 0;
 
     const limpiarEspera = () => {
       if (esperaReconectar !== null) {
@@ -258,6 +259,7 @@ export default function TurneroPublicoPage() {
       ) {
         const nuevoControlador = new AbortController();
         controlador = nuevoControlador;
+        intentoConexion++;
 
         let esperarVinculacion = false;
 
@@ -268,6 +270,7 @@ export default function TurneroPublicoPage() {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
+                "x-turnero-connection-attempt": String(intentoConexion),
               },
               body: JSON.stringify(device),
               cache: "no-store",

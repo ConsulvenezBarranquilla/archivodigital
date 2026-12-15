@@ -237,6 +237,7 @@ export class CoordinadorPestanasTurnero {
   private currentEpoch: string | null = null;
   private sequence = 0;
   private lastSequence = -1;
+  private snapshotIfAlreadyFollower = false;
   private readonly retiredEpochs = new Set<string>();
   private readonly pendingChallenges = new Map<string, { epoch: string; timer: unknown }>();
 
@@ -338,7 +339,7 @@ export class CoordinadorPestanasTurnero {
   reanudarTrasValidarSesion(): void {
     if (!this.started || !this.pausedForSession) return;
     this.pausedForSession = false;
-    this.requestSnapshotLocal("resume");
+    this.snapshotIfAlreadyFollower = true;
     if (this.visible) this.tryAcquire();
     else this.setStatus("follower");
   }
@@ -347,6 +348,7 @@ export class CoordinadorPestanasTurnero {
     if (!this.started) return;
     this.started = false;
     this.pausedForSession = false;
+    this.snapshotIfAlreadyFollower = false;
     this.clearRetry();
     this.removeLifecycleListeners();
     this.releaseLeader("closed");
@@ -380,7 +382,7 @@ export class CoordinadorPestanasTurnero {
       this.setStatus("paused");
       return;
     }
-    this.requestSnapshotLocal("resume");
+    this.snapshotIfAlreadyFollower = true;
     this.tryAcquire();
   }
 
@@ -388,11 +390,11 @@ export class CoordinadorPestanasTurnero {
     if (!this.started || !this.visible || this.pausedForSession || this.status === "unavailable" || this.lockRequest) return;
     const environment = this.environment;
     if (!environment?.locks || !this.channel) {
+      this.snapshotIfAlreadyFollower = false;
       this.setStatus("unavailable");
       return;
     }
 
-    this.setStatus("follower");
     let request: Promise<void>;
     try {
       request = environment.locks.request(
@@ -400,20 +402,33 @@ export class CoordinadorPestanasTurnero {
         { mode: "exclusive", ifAvailable: true },
         async (lock) => {
           if (!lock) {
-            if (this.started && this.visible && !this.pausedForSession) this.scheduleRetry();
+            if (this.started && this.visible && !this.pausedForSession) {
+              if (this.status === "follower" && this.snapshotIfAlreadyFollower) {
+                this.requestSnapshotLocal("resume");
+              } else {
+                this.setStatus("follower");
+              }
+              this.snapshotIfAlreadyFollower = false;
+              this.scheduleRetry();
+            }
             return;
           }
           if (!this.started || !this.visible || this.pausedForSession) return;
+          this.snapshotIfAlreadyFollower = false;
           await this.becomeLeader(environment);
         },
       );
     } catch {
+      this.snapshotIfAlreadyFollower = false;
       this.setStatus("unavailable");
       return;
     }
 
     this.lockRequest = Promise.resolve(request).then(() => undefined).catch(() => {
-      if (this.started) this.setStatus("unavailable");
+      if (this.started) {
+        this.snapshotIfAlreadyFollower = false;
+        this.setStatus("unavailable");
+      }
     }).finally(() => {
       this.lockRequest = null;
       if (this.started && this.visible && !this.pausedForSession && this.status !== "leader" && this.status !== "unavailable") {
@@ -431,7 +446,6 @@ export class CoordinadorPestanasTurnero {
     this.lastSequence = 0;
     this.setStatus("leader");
     this.post({ type: "LEADER_HELLO", scope: this.scope, epoch: this.currentEpoch, sequence: 0 });
-    this.requestSnapshotLocal("startup");
     this.heartbeatTimer = environment.setInterval(() => this.sendHeartbeat(), this.heartbeatMs);
 
     try {
@@ -590,7 +604,6 @@ export class CoordinadorPestanasTurnero {
     this.currentEpoch = message.epoch;
     this.lastSequence = message.sequence;
     this.setStatus("follower");
-    this.emit({ type: "snapshot-required", reason: "leader_changed" });
     this.emit({ type: "message", message });
   }
 

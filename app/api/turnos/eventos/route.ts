@@ -44,6 +44,14 @@ function permisoCola(rol: string) {
 
 export async function GET(request: Request) {
   const inicioHandler = performance.now();
+  const modoClienteSolicitado = request.headers.get("x-turnero-client-mode");
+  const modoCliente = modoClienteSolicitado === "leader" || modoClienteSolicitado === "fallback"
+    ? modoClienteSolicitado
+    : "desconocido";
+  const intentoClienteSolicitado = Number(request.headers.get("x-turnero-connection-attempt"));
+  const intentoCliente = Number.isSafeInteger(intentoClienteSolicitado) && intentoClienteSolicitado >= 1 && intentoClienteSolicitado <= 100_000
+    ? intentoClienteSolicitado
+    : null;
   let inicioStream: number | null = null;
   let duracionHandlerMs: number | null = null;
   const redisOperaciones: Record<string, AcumuladorOperacion> = {};
@@ -80,6 +88,8 @@ export async function GET(request: Request) {
     try {
       console.info("Turnero SSE diagnóstico", {
         ruta: "privada",
+        modoCliente,
+        intentoCliente,
         duracionHandlerMs: duracionHandlerMs ?? performance.now() - inicioHandler,
         duracionStreamMs: inicioStream === null ? null : performance.now() - inicioStream,
         motivoCierre: motivo,
@@ -215,6 +225,7 @@ export async function GET(request: Request) {
   let intentoLiberarReader = false;
   let lecturaEnCurso: Promise<ReadableStreamReadResult<Uint8Array>> | null = null;
   let limiteStream: ReturnType<typeof setTimeout> | undefined;
+  let manejarAbort: (() => void) | null = null;
 
   const liberarReader = () => {
     if (intentoLiberarReader) return;
@@ -243,6 +254,10 @@ export async function GET(request: Request) {
     if (limiteStream) {
       clearTimeout(limiteStream);
       limiteStream = undefined;
+    }
+    if (manejarAbort) {
+      request.signal.removeEventListener("abort", manejarAbort);
+      manejarAbort = null;
     }
 
     try {
@@ -310,56 +325,33 @@ export async function GET(request: Request) {
       limiteStream = setTimeout(() => {
         void cerrar("timeout", controller);
       }, DURACION_STREAM_MS);
+    },
 
-      const leer = async () => {
-        try {
-          while (!terminado) {
-            const lectura = reader.read().then((resultado) => {
-              if (resultado.value) metricas.bytesLeidos += resultado.value.byteLength;
-              return resultado;
-            });
-            lecturaEnCurso = lectura;
-            let resultado: ReadableStreamReadResult<Uint8Array>;
-            try {
-              resultado = await lectura;
-            } finally {
-              if (lecturaEnCurso === lectura) lecturaEnCurso = null;
-            }
-            const { value, done } = resultado;
-
-            if (done) {
-              await cerrar("eof", controller);
-              break;
-            }
-
-            if (value && !terminado) {
-              controller.enqueue(value);
-              metricas.bytesEncolados += value.byteLength;
-            }
-          }
-        } catch (error) {
-          if (!request.signal.aborted && !terminado) metricas.erroresProcesamiento++;
-          if (!request.signal.aborted && !terminado) {
-            console.warn("Turnero interno: error durante stream", {
-              tipo: error instanceof Error ? error.name : "unknown",
-            });
-          }
-
-          await cerrar(
-            request.signal.aborted ? "client_cancel" : "error",
-            controller,
-            { error }
-          );
-        } finally {
-          if (limiteStream) {
-            clearTimeout(limiteStream);
-            limiteStream = undefined;
-          }
-
+    async pull(controller) {
+      if (terminado) return;
+      const lectura = reader.read();
+      lecturaEnCurso = lectura;
+      try {
+        const { value, done } = await lectura;
+        if (lecturaEnCurso === lectura) lecturaEnCurso = null;
+        if (done) {
+          await cerrar("eof", controller);
+          return;
         }
-      };
-
-      void leer();
+        if (!value || terminado) return;
+        metricas.bytesLeidos += value.byteLength;
+        controller.enqueue(value);
+        metricas.bytesEncolados += value.byteLength;
+      } catch (error) {
+        if (lecturaEnCurso === lectura) lecturaEnCurso = null;
+        if (!request.signal.aborted && !terminado) metricas.erroresProcesamiento++;
+        if (!request.signal.aborted && !terminado) {
+          console.warn("Turnero interno: error durante stream", {
+            tipo: error instanceof Error ? error.name : "unknown",
+          });
+        }
+        await cerrar(request.signal.aborted ? "client_cancel" : "error", controller, { error });
+      }
     },
 
     async cancel() {
@@ -367,13 +359,9 @@ export async function GET(request: Request) {
     },
   });
 
-  request.signal.addEventListener(
-    "abort",
-    () => {
-      void cerrar("client_cancel");
-    },
-    { once: true }
-  );
+  manejarAbort = () => { void cerrar("client_cancel"); };
+  request.signal.addEventListener("abort", manejarAbort, { once: true });
+  if (request.signal.aborted) void cerrar("client_cancel");
 
   const response = new Response(stream, {
     headers: {

@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   ControladorWidgetTurnero,
   GuardiaRevalidacionSesionTurnero,
+  actualizarContextoSesionTurneroValidada,
   notificarSesionTurneroTrasLogin,
   revalidarSesionTurnero,
   sesionesCompatiblesTurnero,
@@ -111,7 +112,7 @@ class MockBrowser {
 
 const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
 
-test("same-scope leader owns one SSE while its follower performs its own snapshot", () => {
+test("same-scope leader owns one SSE and followers wait for a confirmed leader snapshot", () => {
   const leader = crearWidget("visitas", "leader");
   const follower = crearWidget("visitas", "follower");
   leader.controller.iniciar();
@@ -119,10 +120,10 @@ test("same-scope leader owns one SSE while its follower performs its own snapsho
 
   assert.deepEqual(leader.state.streams, ["leader"]);
   assert.deepEqual(follower.state.streams, []);
-  assert.equal(follower.state.snapshots, 1);
+  assert.equal(follower.state.snapshots, 0);
 });
 
-test("initial SSE connection publishes only after the leader snapshot succeeds and follower loads its own snapshot", async () => {
+test("initial SSE connection publishes only after the leader snapshot succeeds and followers fetch once", async () => {
   const leader = crearWidget("visitas", "leader");
   const follower = crearWidget("visitas", "follower");
   leader.controller.iniciar();
@@ -137,7 +138,7 @@ test("initial SSE connection publishes only after the leader snapshot succeeds a
   emit(follower, { type: "message", message: { type: "EVENT_INVALIDATE", scope: "visitas", epoch: "leader-1", sequence: 1, queue: "visitas" } });
 
   assert.deepEqual(order, ["snapshot", "published"]);
-  assert.equal(follower.state.snapshots, 2);
+  assert.equal(follower.state.snapshots, 1);
   assert.equal(leader.state.invalidations, 1);
   assert.deepEqual(leader.state.invalidationArgs, []);
 });
@@ -157,7 +158,7 @@ test("each successful SSE reconnection publishes one invalidation, without a req
 
   assert.equal(gets, 2);
   assert.equal(leader.state.invalidations, 2);
-  assert.equal(follower.state.snapshots, 3);
+  assert.equal(follower.state.snapshots, 2);
 });
 
 test("failed snapshot does not invalidate, and scope leadership remains independent", async () => {
@@ -186,7 +187,7 @@ test("successor establishes its stream, loads its own snapshot, then reconciles 
   }), true);
   assert.equal(snapshotLoaded, true);
   assert.equal(successor.state.invalidations, 1);
-  assert.equal(oldLeader.state.invalidations, 0);
+  assert.equal(oldLeader.state.snapshots, 0);
 });
 
 test("a demoted or stopped leader cannot publish a delayed snapshot invalidation", async () => {
@@ -362,26 +363,93 @@ test("session revalidation requires an authenticated no-cache server response", 
     },
   );
 
-  assert.equal(result, "compatible");
+  assert.equal(result.estado, "compatible");
+  assert.deepEqual(result.sesion, {
+    usuario: "OPERADOR1", nombre: undefined, rol: "caja", caja: "Caja 1",
+  });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].url, "/api/session");
   assert.equal(requests[0].options.cache, "no-store");
   assert.equal(requests[0].options.credentials, "include");
 });
 
-test("session revalidation rejects user, role, and cash-desk changes", async () => {
+test("session revalidation accepts server-confirmed cash-desk changes but rejects user and role changes", async () => {
   const previous = { usuario: "operador1", rol: "caja", caja: "Caja 1" };
   assert.equal(sesionesCompatiblesTurnero(previous, { usuario: "operador2", rol: "caja", caja: "Caja 1" }), false);
   assert.equal(sesionesCompatiblesTurnero(previous, { usuario: "operador1", rol: "admin", caja: "Caja 1" }), false);
-  assert.equal(sesionesCompatiblesTurnero(previous, { usuario: "operador1", rol: "caja", caja: "Caja 2" }), false);
+  assert.equal(sesionesCompatiblesTurnero(previous, { usuario: "operador1", rol: "caja", caja: "Caja 2" }), true);
 
   for (const current of [
     { ok: true, autenticado: true, usuario: "operador2", rol: "caja", caja: "Caja 1" },
     { ok: true, autenticado: true, usuario: "operador1", rol: "admin", caja: "Caja 1" },
-    { ok: true, autenticado: true, usuario: "operador1", rol: "caja", caja: "Caja 2" },
   ]) {
-    assert.equal(await revalidarSesionTurnero(previous, new AbortController().signal, async () => Response.json(current)), "contexto_cambiado");
+    assert.deepEqual(await revalidarSesionTurnero(previous, new AbortController().signal, async () => Response.json(current)), { estado: "contexto_cambiado" });
   }
+
+  const cajaCambiada = await revalidarSesionTurnero(previous, new AbortController().signal, async () =>
+    Response.json({ ok: true, autenticado: true, usuario: "OPERADOR1", nombre: "Operador", rol: "CAJA", caja: "Caja 2" }));
+  assert.deepEqual(cajaCambiada, {
+    estado: "compatible",
+    sesion: { usuario: "OPERADOR1", nombre: "Operador", rol: "caja", caja: "Caja 2" },
+  });
+});
+
+test("admin cash-desk round trips keep the shared context equal to each server session", async () => {
+  let context = { usuario: "admin1", nombre: "Administradora", rol: "admin", caja: "Caja 1" };
+  const serverBoxes = ["Caja 2", "Caja 1", "Caja 2", "Caja 1"];
+  const requests = [];
+
+  for (const caja of serverBoxes) {
+    const result = await revalidarSesionTurnero(context, new AbortController().signal, async (url, options) => {
+      requests.push({ url, options });
+      return Response.json({ ok: true, autenticado: true, ...context, caja });
+    });
+    assert.equal(result.estado, "compatible");
+    context = actualizarContextoSesionTurneroValidada(context, result.sesion);
+    assert.equal(context.caja, caja);
+    assert.equal(requests.at(-1).url, "/api/session");
+    assert.equal(requests.at(-1).options.cache, "no-store");
+  }
+  assert.equal(requests.length, serverBoxes.length);
+});
+
+test("context update rejects a different identity or role and accepts only the validated server box", async () => {
+  const previous = { usuario: "admin1", nombre: "Admin", rol: "admin", caja: "Caja 1" };
+  const fakeBroadcastValue = { usuario: "admin1", nombre: "Admin", rol: "admin", caja: "Caja 2" };
+  assert.deepEqual(actualizarContextoSesionTurneroValidada(previous, {
+    usuario: "intruso", nombre: "Admin", rol: "admin", caja: "Caja 2",
+  }), previous);
+  assert.deepEqual(actualizarContextoSesionTurneroValidada(previous, {
+    usuario: "admin1", nombre: "Admin", rol: "caja", caja: "Caja 2",
+  }), previous);
+
+  const result = await revalidarSesionTurnero(previous, new AbortController().signal, async () =>
+    Response.json({ ok: true, autenticado: true, usuario: "admin1", nombre: "Admin", rol: "admin", caja: "Caja 1" }));
+  assert.equal(result.estado, "compatible");
+  assert.notEqual(fakeBroadcastValue.caja, actualizarContextoSesionTurneroValidada(previous, result.sesion).caja);
+});
+
+test("two tabs independently refresh context from the authorized session endpoint", async () => {
+  const previous = { usuario: "admin1", nombre: "Admin", rol: "admin", caja: "Caja 1" };
+  const fetchCalls = [];
+  const updateCalls = [];
+  const refreshTab = async (tab) => {
+    const result = await revalidarSesionTurnero(previous, new AbortController().signal, async (url, options) => {
+      fetchCalls.push({ tab, url, options });
+      return Response.json({ ok: true, autenticado: true, ...previous, caja: "Caja 2" });
+    });
+    if (result.estado === "compatible") {
+      updateCalls.push({ tab, context: actualizarContextoSesionTurneroValidada(previous, result.sesion) });
+    }
+  };
+
+  await Promise.all([refreshTab("tab-a"), refreshTab("tab-b")]);
+  assert.deepEqual(fetchCalls.map(({ tab, url }) => [tab, url]), [
+    ["tab-a", "/api/session"], ["tab-b", "/api/session"],
+  ]);
+  assert.deepEqual(updateCalls.map(({ tab, context }) => [tab, context.caja]), [
+    ["tab-a", "Caja 2"], ["tab-b", "Caja 2"],
+  ]);
 });
 
 test("session revalidation does not resume for unauthenticated or failed requests", async () => {
@@ -391,8 +459,8 @@ test("session revalidation does not resume for unauthenticated or failed request
   const failure = await revalidarSesionTurnero(previous, new AbortController().signal, async () =>
     Response.json({ ok: false }, { status: 500 }));
 
-  assert.equal(unauthorized, "no_autenticada");
-  assert.equal(failure, "error");
+  assert.deepEqual(unauthorized, { estado: "no_autenticada" });
+  assert.deepEqual(failure, { estado: "error" });
 });
 
 test("late session validation cannot revive an invalidated request", () => {
@@ -419,7 +487,7 @@ test("a late /api/session response is discarded after logout invalidates its sig
   guard.invalidar();
   resolveResponse(Response.json({ ok: true, autenticado: true, usuario: "operador1", rol: "recepcion" }));
 
-  assert.equal(await pending, "cancelada");
+  assert.deepEqual(await pending, { estado: "cancelada" });
   assert.equal(guard.vigente(attempt.revision), false);
 });
 
@@ -445,15 +513,32 @@ test("admin Caja change notifies exactly once and only after the server success 
   const serverRequest = handler.indexOf('"/api/seleccionar-caja"');
   const responseBody = handler.indexOf("await response.json()");
   const checkResponse = handler.indexOf("!response.ok");
-  const checkData = handler.indexOf("!data.ok", checkResponse);
+  const checkData = handler.indexOf("!esRespuestaSeleccionCaja(data)", checkResponse);
   const failureReturn = handler.indexOf("return;", checkResponse);
+  const updateContext = handler.indexOf("actualizarUsuarioSistema(nuevoUsuario)");
   const notify = handler.indexOf('notificarCambioSesionTurnero("SESSION_CHANGED")');
   const catchHandler = handler.indexOf("} catch (error)");
 
   assert.ok(serverRequest >= 0 && responseBody > serverRequest);
   assert.ok(checkResponse > responseBody && checkData > checkResponse);
   assert.ok(failureReturn > checkData);
-  assert.ok(notify > failureReturn);
+  assert.ok(updateContext > failureReturn);
+  const notifyAfterUpdate = handler.indexOf('notificarCambioSesionTurnero("SESSION_CHANGED")', updateContext);
+  assert.ok(notifyAfterUpdate > updateContext);
+  assert.match(handler, /caja:\s*data\.caja/);
+  assert.doesNotMatch(handler, /setCajaOverride/);
   assert.ok(catchHandler > notify);
-  assert.equal(handler.split('notificarCambioSesionTurnero("SESSION_CHANGED")').length - 1, 1);
+  assert.equal(handler.split('notificarCambioSesionTurnero("SESSION_CHANGED")').length - 1, 2);
+});
+
+test("cash-desk selection keeps the existing admin, session, and reservation checks on the server", () => {
+  const route = readFileSync(new URL("../app/api/seleccionar-caja/route.ts", import.meta.url), "utf8");
+
+  assert.match(route, /const sesion = await obtenerSesion\(\)/);
+  assert.match(route, /sesion\.rol !== "caja"[\s\S]*sesion\.rol !== "admin"/);
+  assert.match(route, /if \(sesion\.rol === "admin"\)/);
+  assert.match(route, /if \(!sesion\.sessionId\)/);
+  assert.match(route, /await reservarCaja\(/);
+  assert.match(route, /if \(!reserva\.disponible\)/);
+  assert.match(route, /await actualizarCajaSesion\(caja\)/);
 });
