@@ -2,8 +2,10 @@
 
 import {
   useEffect,
+  useRef,
   useState,
 } from "react";
+import { LoaderCircle } from "lucide-react";
 import SistemaLayout from "@/components/layout/SistemaLayout";
 import TurnosWidget from "@/components/turnero/TurnosWidget";
 import { MODULOS } from "@/lib/modulos";
@@ -128,6 +130,10 @@ const [toast, setToast] =
 
 const [toastColor, setToastColor] =
   useState("green");
+
+const [registrandoVisita, setRegistrandoVisita] =
+  useState(false);
+const registroVisitaEnCurso = useRef(false);
 
  useEffect(() => {
     void cargarEstadisticas();
@@ -775,7 +781,10 @@ async function descargarExcelReporte() {
 
 }
 async function registrarVisita() {
-    
+  if (registroVisitaEnCurso.current) return;
+  registroVisitaEnCurso.current = true;
+  setRegistrandoVisita(true);
+
   try {
 
     const solicitudKey = `recepcion-visita:${ciudadano?.documento || "sin-documento"}:${tipoVisita}`;
@@ -825,9 +834,8 @@ pasaporte:
 
       
     if (!data.ok) {
- setGuardando(false);
   mostrarToast(
-  data.error,
+  data.error || "No fue posible registrar la visita.",
   "red"
 );
 
@@ -835,21 +843,29 @@ pasaporte:
 
 }
 window.sessionStorage.removeItem(solicitudKey);
-const documentoBusqueda =
-  ciudadano?.documento;
-await cargarHistorialVisitas(
-  documentoBusqueda
-);
-
+mostrarToast("Visita registrada correctamente.", "green");
+setDocumento("");
+setCiudadano(null);
+setCiudadanoOriginal(null);
+setHayCambios(false);
+setCoincidencias([]);
+setMostrarCoincidencias(false);
+setHistorialVisitas([]);
+setHistorialTramites([]);
+setMostrarVisitas(false);
+setMostrarTramites(false);
+setTipoVisita("Trámite");
+setMensaje("");
 await cargarEstadisticas();
 
 
   } catch {
 
-    alert(
-      "Error registrando visita"
-    );
+    mostrarToast("Error registrando visita", "red");
 
+  } finally {
+    registroVisitaEnCurso.current = false;
+    setRegistrandoVisita(false);
   }
 
 }
@@ -2060,9 +2076,11 @@ Cerrar
 <div className="mt-4">
 
   <button
+    type="button"
     onClick={
       registrarVisita
     }
+    disabled={registrandoVisita}
     className="
       bg-blue-950
       text-white
@@ -2070,9 +2088,18 @@ Cerrar
       py-3
       rounded-xl
       hover:bg-blue-900
+      disabled:opacity-60
+      disabled:cursor-not-allowed
     "
   >
-    ➕ Registrar Visita
+    {registrandoVisita ? (
+      <span className="inline-flex items-center gap-2">
+        <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
+        Registrando ingreso…
+      </span>
+    ) : (
+      "➕ Registrar Visita"
+    )}
   </button>
 
 </div>
